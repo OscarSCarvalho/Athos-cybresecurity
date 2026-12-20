@@ -10,6 +10,9 @@ autorização registrada.
 > Versão 0.1.0 — Fase 1 (Fundação). Disponível: inventário tecnológico, verificação de
 > ferramentas, detecção de segredos (Gitleaks) e SAST (Semgrep CE), com relatório Markdown.
 
+> **Retomando o trabalho?** Leia o [`MEMORY.md`](MEMORY.md) (onde paramos e próximos passos).
+> O plano completo está em [`docs/PLANO_OFICIAL.md`](docs/PLANO_OFICIAL.md).
+
 ## Como funciona
 
 ```
