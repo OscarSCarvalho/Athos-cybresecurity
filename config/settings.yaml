@@ -1,0 +1,35 @@
+# Configurações gerais do Athos Cybersecurity Engine
+engine:
+  name: Athos Cybersecurity Engine
+  version: 0.1.0
+  mode: guided            # único modo suportado: aprovação humana nos pontos críticos
+
+paths:
+  reports_dir: reports    # relativo à raiz do engine
+  authorization_file: config/authorization.yaml
+
+scan:
+  # Pastas ignoradas pelo inventário tecnológico
+  exclude_dirs:
+    - .git
+    - node_modules
+    - .venv
+    - venv
+    - __pycache__
+    - dist
+    - build
+    - target
+    - .next
+    - vendor
+    - reports
+  max_files: 50000        # limite de segurança para o inventário
+  tool_timeout_seconds: 900
+
+semgrep:
+  # "p/default" baixa regras do registro público (precisa de internet).
+  # Para uso offline, aponte para um arquivo/pasta de regras local.
+  config: p/default
+
+gitleaks:
+  mode: dir               # "dir" = arquivos atuais | "git" = histórico do git
+  redact: 100             # % do segredo mascarado no relatório bruto (nunca diminuir)

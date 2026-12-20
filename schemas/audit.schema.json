@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athos.local/schemas/audit.schema.json",
+  "title": "Athos Audit",
+  "description": "Resultado consolidado de uma auditoria.",
+  "type": "object",
+  "required": ["audit_id", "engine_version", "target", "authorization", "stack", "tool_results", "findings", "summary", "created_at"],
+  "properties": {
+    "audit_id": {"type": "string"},
+    "engine_version": {"type": "string"},
+    "target": {"type": "string"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "authorization": {
+      "type": "object",
+      "required": ["approved_by", "operations"],
+      "properties": {
+        "approved_by": {"type": "string"},
+        "approved_at": {"type": "string"},
+        "environment": {"type": "string"},
+        "operations": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "stack": {"type": "object"},
+    "tool_results": {"type": "array", "items": {"$ref": "tool-result.schema.json"}},
+    "findings": {"type": "array", "items": {"$ref": "finding.schema.json"}},
+    "summary": {
+      "type": "object",
+      "required": ["total", "by_severity"],
+      "properties": {
+        "total": {"type": "integer"},
+        "by_severity": {"type": "object", "additionalProperties": {"type": "integer"}}
+      }
+    },
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  }
+}

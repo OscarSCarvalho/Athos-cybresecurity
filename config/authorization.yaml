@@ -1,0 +1,13 @@
+# Autorização inicial do projeto auditado (modo Guided).
+# Claude preenche este arquivo SOMENTE depois que o responsável aprovar o plano no chat.
+# Sem "authorized: true" e sem a operação listada, run_audit.py se recusa a executar.
+authorized: false
+project:
+  name: ""
+  target_path: ""         # caminho absoluto da pasta autorizada
+approved_by: ""           # nome de quem aprovou
+approved_at: ""           # data ISO, ex.: 2026-12-20
+expires_at: ""            # data ISO opcional; vazio = sem expiração
+environment: local        # local | laboratorio | producao
+operations: []            # ex.: [sast, secrets_scan]
+notes: ""

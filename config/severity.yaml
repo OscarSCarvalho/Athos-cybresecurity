@@ -1,0 +1,32 @@
+# Escala oficial de severidade (CVSS 4.0 quando aplicável + contexto do negócio)
+levels:
+  - name: Critical
+    order: 5
+    cvss_min: 9.0
+    description: Risco crítico. Corrigir imediatamente.
+  - name: High
+    order: 4
+    cvss_min: 7.0
+    description: Risco alto. Corrigir com prioridade.
+  - name: Medium
+    order: 3
+    cvss_min: 4.0
+    description: Risco moderado. Planejar correção.
+  - name: Low
+    order: 2
+    cvss_min: 0.1
+    description: Risco baixo.
+  - name: Informational
+    order: 1
+    cvss_min: 0.0
+    description: Informação ou observação.
+
+# Mapeamento da severidade nativa de cada ferramenta para a escala Athos
+tool_mapping:
+  semgrep:
+    ERROR: High
+    WARNING: Medium
+    INFO: Low
+    default: Medium
+  gitleaks:
+    default: High         # segredo exposto é sempre tratado como alto até análise

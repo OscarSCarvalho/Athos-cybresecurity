@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athos.local/schemas/finding.schema.json",
+  "title": "Athos Finding",
+  "description": "Formato único de uma vulnerabilidade, independente da ferramenta que a encontrou.",
+  "type": "object",
+  "required": ["id", "title", "category", "severity", "tool", "status", "verification", "fingerprint"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^ATH-[A-Z0-9]+-[0-9a-f]{10}$"},
+    "title": {"type": "string", "minLength": 1},
+    "category": {
+      "type": "string",
+      "enum": ["secrets", "code_security", "dependency_security", "web_security", "api_security",
+               "mobile_security", "database_security", "container_security",
+               "infrastructure_security", "cloud_security", "network_security", "runtime_security"]
+    },
+    "severity": {"type": "string", "enum": ["Critical", "High", "Medium", "Low", "Informational"]},
+    "cve": {"type": ["string", "null"], "pattern": "^CVE-[0-9]{4}-[0-9]{4,}$"},
+    "cwe": {"type": "array", "items": {"type": "string", "pattern": "^CWE-[0-9]+$"}},
+    "cvss": {
+      "type": ["object", "null"],
+      "required": ["score", "version"],
+      "properties": {
+        "score": {"type": "number", "minimum": 0, "maximum": 10},
+        "version": {"type": "string", "enum": ["3.1", "4.0"]},
+        "vector": {"type": "string"}
+      }
+    },
+    "file": {"type": ["string", "null"]},
+    "location": {
+      "type": "object",
+      "properties": {
+        "start_line": {"type": ["integer", "null"], "minimum": 0},
+        "end_line": {"type": ["integer", "null"], "minimum": 0},
+        "endpoint": {"type": ["string", "null"]}
+      }
+    },
+    "evidence": {"type": "string", "description": "Evidência técnica protegida. Nunca contém o valor de segredos."},
+    "impact": {"type": "string"},
+    "recommendation": {"type": "string"},
+    "tool": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string"},
+        "version": {"type": ["string", "null"]},
+        "rule_id": {"type": ["string", "null"]}
+      }
+    },
+    "status": {"type": "string", "enum": ["Open", "Confirmed", "False Positive", "Fixed", "Retested"]},
+    "verification": {
+      "type": "string",
+      "enum": ["detected", "confirmed", "unconfirmed"],
+      "description": "detected = ferramenta apontou; confirmed = evidência suficiente; unconfirmed = precisa investigar."
+    },
+    "fingerprint": {"type": "string", "description": "Hash estável para deduplicar e acompanhar retestes."},
+    "references": {"type": "array", "items": {"type": "string"}},
+    "owasp": {"type": "array", "items": {"type": "string"}}
+  }
+}

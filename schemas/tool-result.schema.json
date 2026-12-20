@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athos.local/schemas/tool-result.schema.json",
+  "title": "Athos Tool Result",
+  "description": "Registro de uma execução de ferramenta (o que rodou, como e onde está a evidência bruta).",
+  "type": "object",
+  "required": ["tool", "operation", "status", "started_at", "finished_at"],
+  "properties": {
+    "tool": {"type": "string"},
+    "version": {"type": ["string", "null"]},
+    "operation": {"type": "string"},
+    "command": {"type": "array", "items": {"type": "string"}},
+    "status": {"type": "string", "enum": ["success", "failed", "skipped", "not_installed"]},
+    "exit_code": {"type": ["integer", "null"]},
+    "raw_output": {"type": ["string", "null"], "description": "Caminho do arquivo bruto da ferramenta."},
+    "findings_count": {"type": "integer", "minimum": 0},
+    "error": {"type": ["string", "null"]},
+    "started_at": {"type": "string", "format": "date-time"},
+    "finished_at": {"type": "string", "format": "date-time"}
+  }
+}

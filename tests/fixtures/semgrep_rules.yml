@@ -1,0 +1,18 @@
+# Regras locais mínimas para testes offline (em produção use p/default ou o registro).
+rules:
+  - id: athos-test.python.subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: Chamada de subprocess com shell=True permite injeção de comandos.
+    metadata:
+      cwe: ["CWE-78: Improper Neutralization of Special Elements used in an OS Command"]
+      owasp: ["A05:2025 - Injection"]
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+  - id: athos-test.python.eval-usage
+    languages: [python]
+    severity: WARNING
+    message: Uso de eval() com dados potencialmente controlados pelo usuário.
+    metadata:
+      cwe: ["CWE-95: Eval Injection"]
+      owasp: ["A05:2025 - Injection"]
+    pattern: eval(...)

@@ -1,0 +1,71 @@
+"""Adaptador Semgrep CE: análise estática (SAST).
+
+Limitação conhecida: o Semgrep CE tem cobertura limitada entre arquivos/funções.
+Ausência de achados NÃO significa ausência de vulnerabilidades.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from scripts.common import finding_id, redact, relative_to, sha256
+
+TOOL = "semgrep"
+TOOL_CODE = "SG"
+OPERATION = "sast"
+CATEGORY = "code_security"
+
+_CWE_RE = re.compile(r"CWE-(\d+)")
+
+
+def build_command(binary: str, target: Path, raw_path: Path, settings: dict) -> list[str]:
+    config = settings.get("semgrep", {}).get("config", "p/default")
+    return [binary, "scan", "--config", str(config), "--json", "--output", str(raw_path),
+            "--metrics", "off", "--disable-version-check", "--quiet", str(target)]
+
+
+def _as_list(value) -> list:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def normalize(raw: dict | None, target: Path, severity_cfg: dict, tool_version: str | None = None) -> list[dict]:
+    mapping = severity_cfg.get("tool_mapping", {}).get(TOOL, {})
+    version = tool_version or (raw or {}).get("version")
+    findings = []
+    for item in (raw or {}).get("results", []):
+        extra = item.get("extra", {})
+        meta = extra.get("metadata", {}) or {}
+        rule = item.get("check_id", "unknown-rule")
+        file = relative_to(item.get("path", ""), target) or None
+        start = (item.get("start") or {}).get("line")
+        end = (item.get("end") or {}).get("line")
+        message = " ".join(str(extra.get("message", "")).split())
+        native = str(extra.get("severity", "")).upper()
+        cwes = sorted({f"CWE-{m}" for c in _as_list(meta.get("cwe")) for m in _CWE_RE.findall(str(c))})
+        fp = sha256(f"{TOOL}|{rule}|{file}|{start}")
+        short_rule = rule.rsplit(".", 1)[-1].replace("-", " ").strip() or rule
+        findings.append({
+            "id": finding_id(TOOL_CODE, fp),
+            "title": short_rule[:1].upper() + short_rule[1:],
+            "category": CATEGORY,
+            "severity": mapping.get(native, mapping.get("default", "Medium")),
+            "cve": None,
+            "cwe": cwes,
+            "cvss": None,
+            "file": file,
+            "location": {"start_line": start, "end_line": end, "endpoint": None},
+            # Não copiamos o trecho de código: ele pode conter dados sensíveis.
+            "evidence": redact(f"Regra '{rule}' (severidade nativa {native or 'N/A'}): {message}"),
+            "impact": redact(str(meta.get("impact") or message)) or "Ver regra do Semgrep.",
+            "recommendation": redact(str(meta.get("fix") or extra.get("fix") or
+                                         "Revisar o trecho apontado e aplicar a correção indicada na regra.")),
+            "tool": {"name": TOOL, "version": version, "rule_id": rule},
+            "status": "Open",
+            "verification": "detected",
+            "fingerprint": fp,
+            "references": [str(r) for r in _as_list(meta.get("references"))][:5],
+            "owasp": [str(o) for o in _as_list(meta.get("owasp"))],
+        })
+    return findings

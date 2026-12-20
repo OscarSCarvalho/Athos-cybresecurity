@@ -1,0 +1,4 @@
+# Dependências do motor (as ferramentas de segurança são instaladas à parte; veja check_tools.py)
+PyYAML>=6.0
+jsonschema>=4.17
+pytest>=7.4

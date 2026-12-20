@@ -1,0 +1,129 @@
+# Catálogo técnico de ferramentas.
+# implemented: true  -> já existe adaptador no engine (roda em run_audit.py)
+# implemented: false -> catalogada; adaptador chega em fases futuras
+# triggers: tags do detect_stack.py que tornam a ferramenta relevante ("any" = sempre)
+# last_validated: data em que versão/licença foram conferidas
+tools:
+  gitleaks:
+    category: secrets
+    operation: secrets_scan
+    module: modules.secrets.gitleaks_adapter
+    binary: gitleaks
+    version_args: [version]
+    license: MIT
+    implemented: true
+    triggers: [any]
+    install:
+      windows: "winget install Gitleaks.Gitleaks  (ou scoop install gitleaks)"
+      linux: "Baixe o binário em https://github.com/gitleaks/gitleaks/releases"
+      docker: "docker run -v ${PWD}:/path zricethezav/gitleaks:latest dir /path"
+    last_validated: "2026-12-20"
+
+  semgrep:
+    category: code_security
+    operation: sast
+    module: modules.code_security.semgrep_adapter
+    binary: semgrep
+    version_args: [--version]
+    license: LGPL-2.1 (Semgrep CE)
+    implemented: true
+    triggers: [python, javascript, typescript, java, go, csharp, php, ruby, kotlin, swift, rust, scala, c_cpp]
+    install:
+      windows: "Use WSL2: pip install semgrep  (suporte nativo no Windows é limitado)"
+      linux: "pip install semgrep"
+      docker: "docker run -v ${PWD}:/src semgrep/semgrep semgrep scan --config p/default"
+    notes: "Cobertura limitada em análises entre arquivos/funções. Não é garantia de detecção completa."
+    last_validated: "2026-12-20"
+
+  osv-scanner:
+    category: dependency_security
+    operation: dependency_scan
+    binary: osv-scanner
+    version_args: [--version]
+    license: Apache-2.0
+    implemented: false
+    triggers: [python, javascript, typescript, java, go, php, ruby, rust, csharp]
+    install:
+      windows: "winget install Google.OSVScanner"
+      linux: "go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest"
+    last_validated: "2026-12-20"
+
+  trivy:
+    category: dependency_security
+    operation: dependency_scan
+    binary: trivy
+    version_args: [--version]
+    license: Apache-2.0
+    implemented: false
+    triggers: [docker, kubernetes, terraform, python, javascript, java, go]
+    install:
+      windows: "winget install AquaSecurity.Trivy  (ou scoop install trivy)"
+      linux: "https://trivy.dev (apt/rpm/binário)"
+    last_validated: "2026-12-20"
+
+  checkov:
+    category: infrastructure_security
+    operation: iac_scan
+    binary: checkov
+    version_args: [--version]
+    license: Apache-2.0
+    implemented: false
+    triggers: [terraform, docker, kubernetes, cloudformation, helm]
+    install:
+      windows: "pip install checkov"
+      linux: "pip install checkov"
+    last_validated: "2026-12-20"
+
+  zap:
+    category: web_security
+    operation: dast
+    binary: zap.sh
+    alt_binaries: [zap.bat, zaproxy]
+    version_args: [-version]
+    license: Apache-2.0
+    implemented: false
+    triggers: [web_frontend, api]
+    install:
+      windows: "Instalador em https://www.zaproxy.org/download/"
+      docker: "docker pull ghcr.io/zaproxy/zaproxy:stable"
+    last_validated: "2026-12-20"
+
+  schemathesis:
+    category: api_security
+    operation: api_testing
+    binary: schemathesis
+    alt_binaries: [st]
+    version_args: [--version]
+    license: MIT
+    implemented: false
+    triggers: [api]
+    install:
+      windows: "pip install schemathesis"
+      linux: "pip install schemathesis"
+    last_validated: "2026-12-20"
+
+  mobsf:
+    category: mobile_security
+    operation: mobile_reversing
+    binary: docker
+    via_docker: true          # MobSF roda em container; aqui só verificamos o Docker
+    version_args: [--version]
+    license: GPL-3.0
+    implemented: false
+    triggers: [android, ios]
+    install:
+      docker: "docker pull opensecurity/mobile-security-framework-mobsf:latest"
+    last_validated: "2026-12-20"
+
+  prowler:
+    category: cloud_security
+    operation: cloud_audit
+    binary: prowler
+    version_args: [--version]
+    license: Apache-2.0
+    implemented: false
+    triggers: [aws, terraform]
+    install:
+      windows: "pip install prowler"
+      linux: "pip install prowler"
+    last_validated: "2026-12-20"
