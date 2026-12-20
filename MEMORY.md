@@ -21,10 +21,8 @@ humana registrada.
 
 **Fase 1 (Fundação) concluída em 2026-12-20, versão 0.1.0.**
 
-Pendente com o Oscar no GitHub:
-- [ ] Trocar a branch padrão para `main` (Settings → General → Default branch → ⇄).
-- [ ] Apagar a branch `master` (tem o mesmo conteúdo da `main`).
-- [ ] Revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
+- [x] Branch padrão trocada para `main`.
+- [ ] Oscar: revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
 
 ## Status por fase
 
@@ -101,5 +99,5 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Teste real com Gitleaks 8.30 e Semgrep 1.190 num app vulnerável: 1 segredo e 2 injeções
   encontrados, e o valor do segredo não aparece em nenhum arquivo gerado.
 - Branches: o PR 1 fechou quando a branch de trabalho foi renomeada para `master`. O código foi
-  colocado na `main`, que deve ser a padrão.
+  colocado na `main`, que agora é a padrão.
 - Criado este MEMORY.md e o CLAUDE.md com a rotina de leitura e atualização.
