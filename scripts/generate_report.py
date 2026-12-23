@@ -64,7 +64,7 @@ def _findings(findings: list[dict]) -> str:
                 "vulnerabilidades; veja as limitações.")
     blocks = []
     for f in findings:
-        loc = f.get("file") or "-"
+        loc = f.get("file") or f["location"].get("endpoint") or "-"
         if f["location"].get("start_line"):
             loc += f":{f['location']['start_line']}"
         blocks.append("\n".join([
@@ -96,6 +96,7 @@ def render(audit: dict) -> str:
     return Template(TEMPLATE.read_text(encoding="utf-8")).safe_substitute(
         audit_id=audit["audit_id"],
         target=audit["target"],
+        target_url=_cell(audit.get("target_url") or "-"),
         created_at=audit["created_at"],
         approved_by=_cell(auth.get("approved_by")),
         approved_at=_cell(auth.get("approved_at")),

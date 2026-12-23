@@ -1,7 +1,7 @@
 # Configurações gerais do Athos Cybersecurity Engine
 engine:
   name: Athos Cybersecurity Engine
-  version: 0.2.0
+  version: 0.3.0
   mode: guided            # único modo suportado: aprovação humana nos pontos críticos
 
 paths:
@@ -33,3 +33,11 @@ semgrep:
 gitleaks:
   mode: dir               # "dir" = arquivos atuais | "git" = histórico do git
   redact: 100             # % do segredo mascarado no relatório bruto (nunca diminuir)
+
+zap:
+  spider_minutes: 2       # tempo máximo do spider (só URLs dentro da URL aprovada)
+  passive_wait_minutes: 5 # espera da análise passiva
+
+schemathesis:
+  max_examples: 50        # casos gerados por operação da API
+  rate_limit: "20/s"      # limite de requisições, para não sobrecarregar o alvo

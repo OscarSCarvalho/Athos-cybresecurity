@@ -39,3 +39,37 @@ def valid_auth(vulnerable_app):
         "environment": "local",
         "operations": ["sast", "secrets_scan", "dependency_scan"],
     }
+
+
+@pytest.fixture
+def lab_url():
+    """Servidor de laboratório inseguro em 127.0.0.1 (porta livre), só durante o teste."""
+    from fixtures.lab_server import start
+
+    server, url = start()
+    yield url
+    server.shutdown()
+    server.server_close()
+
+
+def load_raw_url(name: str, url: str):
+    """Saída bruta real gravada contra o laboratório em http://127.0.0.1:8099, trocada para `url`."""
+    text = (FIXTURES / "raw" / name).read_text(encoding="utf-8")
+    return json.loads(text.replace("http://127.0.0.1:8099", url.rstrip("/")))
+
+
+@pytest.fixture
+def web_auth(tmp_path, lab_url):
+    """Projeto autorizado + aprovações explícitas de uso único para o laboratório."""
+    project = tmp_path / "webapp"
+    project.mkdir()
+    (project / "index.html").write_text("<html></html>", encoding="utf-8")
+    approval = {"target_url": lab_url, "approved_by": "Responsável de Teste",
+                "approved_at": "2026-12-23", "expires_at": "2099-12-31"}
+    auth = {"authorized": True, "project": {"name": "webapp", "target_path": str(project)},
+            "approved_by": "Responsável de Teste", "approved_at": "2026-12-23",
+            "environment": "laboratorio", "operations": ["secrets_scan"],
+            "explicit_approvals": [{"operation": "dast", **approval},
+                                   {"operation": "api_testing", "openapi": f"{lab_url}/openapi.json",
+                                    **approval}]}
+    return project, auth

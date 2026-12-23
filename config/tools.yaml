@@ -106,33 +106,62 @@ tools:
       linux: "pip install checkov"
     last_validated: "2026-12-20"
 
+  # Operações web (dast, api_testing) têm aprovação "explicit": só rodam com --operations,
+  # --target-url e uma entrada válida em explicit_approvals (uso único).
   zap:
     category: web_security
     operation: dast
+    module: modules.web_security.zap_adapter
     binary: zap.sh
     alt_binaries: [zap.bat, zaproxy]
+    search_paths:
+      windows: ["%ProgramFiles%\\ZAP\\Zed Attack Proxy", "%ProgramFiles(x86)%\\ZAP\\Zed Attack Proxy"]
+    version_file: "zap-*.jar"      # "zap -version" leva ~15 s; a versão vem do nome do .jar
     version_args: [-version]
     license: Apache-2.0
-    implemented: false
+    implemented: true
     triggers: [web_frontend, api]
     install:
-      windows: "Instalador em https://www.zaproxy.org/download/"
+      windows: "winget install ZAP.ZAP  (precisa de Java 17+)"
+      linux: "https://www.zaproxy.org/download/ (precisa de Java 17+)"
       docker: "docker pull ghcr.io/zaproxy/zaproxy:stable"
-    last_validated: "2026-12-20"
+    install_cmd:
+      windows: [winget, install, --id, ZAP.ZAP, -e, --accept-source-agreements, --accept-package-agreements]
+    notes: "Só modo passivo (spider + análise passiva). Scan ativo fica fora: exige aprovação specific."
+    last_validated: "2026-12-23"
+
+  http-headers:
+    category: web_security
+    operation: dast
+    module: modules.web_security.http_headers_adapter
+    builtin: true                  # scripts/http_check.py, roda com o Python do engine
+    binary: python
+    license: MIT (Athos)
+    implemented: true
+    triggers: [web_frontend, api]
+    install:
+      windows: "Embutida no Athos"
+      linux: "Embutida no Athos"
+    last_validated: "2026-12-23"
 
   schemathesis:
     category: api_security
     operation: api_testing
+    module: modules.api_security.schemathesis_adapter
     binary: schemathesis
     alt_binaries: [st]
     version_args: [--version]
     license: MIT
-    implemented: false
+    implemented: true
     triggers: [api]
     install:
       windows: "pip install schemathesis"
       linux: "pip install schemathesis"
-    last_validated: "2026-12-20"
+    install_cmd:
+      windows: [pip, install, schemathesis]
+      linux: [pip, install, schemathesis]
+    notes: "Só GET/HEAD por padrão; métodos de escrita exigem allow_write_methods na aprovação."
+    last_validated: "2026-12-23"
 
   mobsf:
     category: mobile_security

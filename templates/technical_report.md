@@ -4,6 +4,7 @@
 | --- | --- |
 | Auditoria | `$audit_id` |
 | Projeto | `$target` |
+| URL testada (DAST/API) | $target_url |
 | Data | $created_at |
 | Aprovado por | $approved_by ($approved_at) |
 | Ambiente | $environment |
