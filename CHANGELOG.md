@@ -2,6 +2,31 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.5.0] - 2026-12-23 — Fase 5a: Infraestrutura como código
+
+### Adicionado
+- Operação `iac_scan` (autorização inicial, só leitura) com quatro ferramentas:
+  - **Trivy config** (0.77.0, o mesmo binário do `dependency_scan`): Dockerfile, Kubernetes,
+    Terraform, CloudFormation e Helm;
+  - **Checkov** 3.4.16 pela imagem Docker oficial (`scripts/checkov_scan.py`): sem rede, pasta do
+    projeto só leitura, sem a plataforma paga (Prisma Cloud) e sem o scanner de segredos (é do Gitleaks);
+  - **Kubescape** 4.0.23 sobre os manifestos do projeto, com `--keep-local` (nada vai para a
+    plataforma ARMO);
+  - verificação embutida de **docker-compose** (`scripts/compose_check.py`): serviço privilegiado,
+    `network_mode: host`, socket do Docker, porta de banco em todas as interfaces, senha escrita
+    no arquivo (só o nome da variável vai para o relatório) e imagem sem versão fixa.
+- Catálogo de equivalências (`modules/infrastructure_security/iac.py`): ~40 verificações do Athos
+  com título em português e severidade própria, ligando as regras iguais das três ferramentas
+  (ex.: container privilegiado = CKV_K8S_16 / KSV-0017 / C-0057). A mesma falha vira um achado só.
+- Limpeza das saídas brutas: sem linhas de código (Trivy), sem o conteúdo dos recursos (Checkov) e
+  sem manifestos e valores de evidência (Kubescape).
+- Laboratório `tests/fixtures/projects/vulnerable_infra` e fixtures com saídas reais das três ferramentas.
+
+### Alterado
+- Limitações do relatório: aviso quando há arquivos de infraestrutura e o `iac_scan` não rodou;
+  a limitação fixa agora fala só de cloud e cluster reais.
+- `config/severity.yaml`: Checkov (padrão Low, pois a versão gratuita não informa severidade) e Kubescape.
+
 ## [0.4.0] - 2026-12-23 — Fase 4: Mobile
 
 ### Adicionado

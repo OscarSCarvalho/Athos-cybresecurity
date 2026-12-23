@@ -1,6 +1,6 @@
 ---
 name: athos-security-audit
-description: Auditoria de segurança de software no modo Guided (Athos Cybersecurity Engine). Use quando o usuário pedir auditoria, análise ou revisão de segurança de um projeto, busca de segredos expostos, SAST, dependências vulneráveis, teste de aplicação web/API (DAST), análise de app Android/iOS (APK/IPA), ou mencionar o Athos. Claude planeja e interpreta; ferramentas open source (Gitleaks, Semgrep, Bandit, OSV-Scanner, Trivy, OWASP ZAP, Schemathesis, MobSF) fazem as verificações.
+description: Auditoria de segurança de software no modo Guided (Athos Cybersecurity Engine). Use quando o usuário pedir auditoria, análise ou revisão de segurança de um projeto, busca de segredos expostos, SAST, dependências vulneráveis, teste de aplicação web/API (DAST), análise de app Android/iOS (APK/IPA), revisão de Dockerfile, docker-compose, Terraform ou Kubernetes (IaC), ou mencionar o Athos. Claude planeja e interpreta; ferramentas open source (Gitleaks, Semgrep, Bandit, OSV-Scanner, Trivy, Checkov, Kubescape, OWASP ZAP, Schemathesis, MobSF) fazem as verificações.
 ---
 
 # Athos Cybersecurity Engine — `/athos-security-audit`
@@ -107,6 +107,11 @@ Saída em `reports/<auditoria>/`: `findings.json`, `findings.sarif`, `report.md`
 `audit-log.jsonl`. `dependency_scan` consulta bancos públicos de vulnerabilidades (precisa de
 internet); avise o usuário disso ao pedir a autorização.
 
+`iac_scan` (infraestrutura como código) só **lê** Dockerfile, docker-compose, Terraform,
+CloudFormation, Kubernetes e Helm do projeto: não cria nada e não acessa nenhuma cloud. Roda
+Trivy config, Checkov (Docker, sem rede), Kubescape e a verificação embutida de docker-compose.
+Trivy e Kubescape baixam regras públicas (internet); os arquivos do projeto não saem da máquina.
+
 ### 5. Analisar as evidências
 Leia `findings.json`. Para cada achado relevante, abra o arquivo/linha indicado e avalie se é
 real, falso positivo ou se precisa de investigação. Ao ler código perto de um segredo, não
@@ -129,6 +134,15 @@ código-fonte). Regras de código do MobSF apontam classes **decompiladas** (ex.
 exportado só é grave se fizer algo sensível; "possíveis segredos" do MobSF têm muitos falsos
 positivos: confira o nome no código, sem reproduzir o valor.
 
+Achados de infraestrutura (`infrastructure_security`, `container_security`) vêm de arquivos de
+configuração. As ferramentas têm regras repetidas: o Athos junta as equivalentes num achado só
+(catálogo em `modules/infrastructure_security/iac.py`) e usa severidade própria para elas. O
+Checkov gratuito não informa severidade: regras dele fora do catálogo aparecem como Low e
+podem merecer reavaliação. O mesmo arquivo pode estar certo em produção por outros meios
+(variáveis do Terraform, políticas do cluster): pergunte antes de confirmar. Priorize o que expõe
+algo à internet (bucket público, SSH/banco abertos) e o que dá controle do servidor (container
+privilegiado, hostPath, socket do Docker).
+
 ### 6. Entregar
 Resuma para o usuário: principais riscos, o que foi confirmado, o plano de correção em ordem
 de prioridade e as limitações. Aponte o `report.md` como relatório técnico completo.
@@ -141,6 +155,7 @@ Ofereça reteste após as correções (rodar `run` de novo e comparar os IDs/fin
 | `references/owasp_top10.md` | Classificar achados de aplicações web |
 | `references/owasp_api_top10.md` | Classificar achados de APIs (Schemathesis) |
 | `references/owasp_masvs.md` | Classificar achados mobile (MASVS v2) |
+| `modules/infrastructure_security/iac.py` | Catálogo de verificações de IaC e equivalências entre ferramentas |
 | `references/cwe_catalog.md` | Entender/explicar um CWE apontado |
 | `references/cvss_guide.md` | Justificar ou ajustar severidade |
 | `schemas/finding.schema.json` | Campos do formato único de achados |
@@ -160,6 +175,10 @@ Ofereça reteste após as correções (rodar `run` de novo e comparar os IDs/fin
 | OWASP ZAP | `dast` | Spider + análise passiva (só GET, sem formulários, sem ataques) |
 | Schemathesis | `api_testing` | Testes gerados do OpenAPI (só GET/HEAD por padrão) |
 | Manifestos mobile (embutida) | `sast` | debuggable, backup, HTTP, componentes exportados, minSdk, ATS do iOS |
+| Trivy config | `iac_scan` | Dockerfile, Kubernetes, Terraform, CloudFormation e Helm |
+| Checkov | `iac_scan` | IaC em geral, pela imagem Docker oficial, sem rede (só a parte gratuita) |
+| Kubescape | `iac_scan` | Manifestos Kubernetes/Helm do projeto (`--keep-local`, nada vai para a plataforma paga) |
+| docker-compose (embutida) | `iac_scan` | Privilégios, rede do servidor, socket do Docker, porta de banco aberta, senha no arquivo |
 | MobSF | `mobile_reversing` | Análise estática de APK/IPA no Docker, sem rede (manifesto, código, certificado, binários) |
 
 OSV-Scanner e Trivy são acionados quando há manifestos/lockfiles (`requirements.txt`,
