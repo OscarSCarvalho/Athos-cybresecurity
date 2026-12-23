@@ -37,5 +37,5 @@ def valid_auth(vulnerable_app):
         "approved_at": "2026-12-20",
         "expires_at": "",
         "environment": "local",
-        "operations": ["sast", "secrets_scan"],
+        "operations": ["sast", "secrets_scan", "dependency_scan"],
     }

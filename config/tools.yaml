@@ -3,6 +3,9 @@
 # implemented: false -> catalogada; adaptador chega em fases futuras
 # triggers: tags do detect_stack.py que tornam a ferramenta relevante ("any" = sempre)
 # last_validated: data em que versão/licença foram conferidas
+# install: dica de instalação exibida ao usuário (texto livre)
+# install_cmd: comando que scripts/install_tools.py executa, como lista (sem shell), por sistema.
+#              "pip" no início vira "<python atual> -m pip". Sem install_cmd = instalação manual.
 tools:
   gitleaks:
     category: secrets
@@ -17,7 +20,9 @@ tools:
       windows: "winget install Gitleaks.Gitleaks  (ou scoop install gitleaks)"
       linux: "Baixe o binário em https://github.com/gitleaks/gitleaks/releases"
       docker: "docker run -v ${PWD}:/path zricethezav/gitleaks:latest dir /path"
-    last_validated: "2026-12-20"
+    install_cmd:
+      windows: [winget, install, --id, Gitleaks.Gitleaks, -e, --accept-source-agreements, --accept-package-agreements]
+    last_validated: "2026-12-23"
 
   semgrep:
     category: code_security
@@ -32,21 +37,44 @@ tools:
       windows: "Use WSL2: pip install semgrep  (suporte nativo no Windows é limitado)"
       linux: "pip install semgrep"
       docker: "docker run -v ${PWD}:/src semgrep/semgrep semgrep scan --config p/default"
+    install_cmd:
+      linux: [pip, install, semgrep]
     notes: "Cobertura limitada em análises entre arquivos/funções. Não é garantia de detecção completa."
     last_validated: "2026-12-20"
+
+  bandit:
+    category: code_security
+    operation: sast
+    module: modules.code_security.bandit_adapter
+    binary: bandit
+    version_args: [--version]
+    license: Apache-2.0
+    implemented: true
+    triggers: [python]
+    install:
+      windows: "pip install bandit"
+      linux: "pip install bandit"
+    install_cmd:
+      windows: [pip, install, bandit]
+      linux: [pip, install, bandit]
+    last_validated: "2026-12-23"
 
   osv-scanner:
     category: dependency_security
     operation: dependency_scan
+    module: modules.dependency_security.osv_scanner_adapter
     binary: osv-scanner
     version_args: [--version]
     license: Apache-2.0
-    implemented: false
-    triggers: [python, javascript, typescript, java, go, php, ruby, rust, csharp]
+    implemented: true
+    triggers: [dependency_manifest]   # requirements.txt, package-lock.json, go.mod... (detect_stack)
     install:
       windows: "winget install Google.OSVScanner"
-      linux: "go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest"
-    last_validated: "2026-12-20"
+      linux: "Baixe o binário em https://github.com/google/osv-scanner/releases"
+    install_cmd:
+      windows: [winget, install, --id, Google.OSVScanner, -e, --accept-source-agreements, --accept-package-agreements]
+    notes: "Consulta o banco OSV.dev: precisa de internet."
+    last_validated: "2026-12-23"
 
   trivy:
     category: dependency_security
@@ -54,12 +82,16 @@ tools:
     binary: trivy
     version_args: [--version]
     license: Apache-2.0
-    implemented: false
-    triggers: [docker, kubernetes, terraform, python, javascript, java, go]
+    module: modules.dependency_security.trivy_adapter
+    implemented: true
+    triggers: [dependency_manifest]   # requirements.txt, package-lock.json, go.mod... (detect_stack)
     install:
       windows: "winget install AquaSecurity.Trivy  (ou scoop install trivy)"
       linux: "https://trivy.dev (apt/rpm/binário)"
-    last_validated: "2026-12-20"
+    install_cmd:
+      windows: [winget, install, --id, AquaSecurity.Trivy, -e, --accept-source-agreements, --accept-package-agreements]
+    notes: "Nesta fase só dependências (trivy fs --scanners vuln). Baixa o banco na 1ª execução."
+    last_validated: "2026-12-23"
 
   checkov:
     category: infrastructure_security

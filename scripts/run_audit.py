@@ -30,15 +30,24 @@ from scripts.check_tools import check_tool, environment_info, tool_env  # noqa: 
 from scripts.common import (ENGINE_ROOT, AuditLogger, load_config, redact, utc_now,  # noqa: E402
                             validate, write_json)
 from scripts.detect_stack import detect_stack, recommend_tools  # noqa: E402
+from scripts.export_sarif import to_sarif  # noqa: E402
 from scripts.generate_report import render  # noqa: E402
 from scripts.normalize_results import dedupe, get_adapter, sort_findings, summarize  # noqa: E402
 
 BASE_LIMITATIONS = [
     "Auditoria automatizada e parcial: cobre apenas as operações listadas no escopo.",
-    "Semgrep CE tem cobertura limitada em fluxos entre arquivos e funções.",
-    "Gitleaks em modo 'dir' analisa apenas os arquivos atuais, não o histórico do git.",
-    "Nenhum teste dinâmico (DAST/API), mobile, de infraestrutura ou de dependências foi executado nesta fase.",
+    "Nenhum teste dinâmico (DAST/API), mobile, de infraestrutura/containers ou de cloud foi executado nesta fase.",
 ]
+# Limitações acrescentadas conforme as ferramentas que rodaram
+TOOL_LIMITATIONS = {
+    "semgrep": "Semgrep CE tem cobertura limitada em fluxos entre arquivos e funções.",
+    "bandit": "Bandit analisa só código Python, arquivo a arquivo, sem fluxo entre módulos.",
+    "gitleaks": "Gitleaks em modo 'dir' analisa apenas os arquivos atuais, não o histórico do git.",
+    "osv-scanner": ("OSV-Scanner depende dos manifestos/lockfiles do projeto e do banco OSV.dev (internet); "
+                    "sem lockfile, versões e dependências indiretas podem ficar de fora."),
+    "trivy": ("Trivy analisou só dependências (sem imagens de container nem IaC); sem lockfile, "
+              "dependências indiretas podem ficar de fora."),
+}
 
 # Assinatura: (comando, timeout) -> (exit_code, stderr)
 Runner = Callable[[list[str], int], tuple[int, str]]
@@ -107,7 +116,11 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
 
     # Guided: valida TODAS as operações antes de executar qualquer uma.
     for s in selected:
-        check_operation(s["operation"], target, auth, policies)
+        try:
+            check_operation(s["operation"], target, auth, policies)
+        except AuthorizationError as exc:
+            hint = "" if operations else " Para rodar só parte do plano, use --operations."
+            raise AuthorizationError(f"{exc}{hint}") from None
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     audit_id = f"{stamp}-{_slug(target.name)}"
@@ -145,14 +158,17 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
             code, stderr = runner(cmd, timeout)
             result["exit_code"] = code
             raw = json.loads(raw_path.read_text(encoding="utf-8") or "null") if raw_path.exists() else None
-            if raw is None and code != 0:
+            if raw is None and code not in getattr(adapter, "OK_EXIT_CODES", {0}):
                 raise RuntimeError(stderr.strip()[-500:] or f"código de saída {code}")
+            if hasattr(adapter, "sanitize_raw") and raw is not None:
+                raw = adapter.sanitize_raw(raw)
+                write_json(raw_path, raw)
             items = adapter.normalize(raw, target, severity_cfg, status["version"])
             for item in items:
                 validate(item, "finding")
             findings.extend(items)
-            result.update(status="success", raw_output=raw_path.relative_to(out_dir).as_posix(),
-                          findings_count=len(items))
+            result.update(status="success", findings_count=len(items),
+                          raw_output=raw_path.relative_to(out_dir).as_posix() if raw_path.exists() else None)
         except subprocess.TimeoutExpired:
             result.update(status="failed", error=f"Tempo limite de {timeout}s excedido.")
         except Exception as exc:  # noqa: BLE001 - erro de ferramenta não derruba a auditoria
@@ -178,10 +194,12 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         "tool_results": tool_results,
         "findings": findings,
         "summary": summarize(findings),
-        "limitations": BASE_LIMITATIONS,
+        "limitations": BASE_LIMITATIONS + [TOOL_LIMITATIONS[r["tool"]] for r in tool_results
+                                           if r["status"] == "success" and r["tool"] in TOOL_LIMITATIONS],
     }
     validate(audit, "audit")
     write_json(out_dir / "findings.json", audit)
+    write_json(out_dir / "findings.sarif", to_sarif(audit))
     (out_dir / "report.md").write_text(render(audit), encoding="utf-8")
     log.log("audit_finished", total_findings=audit["summary"]["total"])
     return out_dir

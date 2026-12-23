@@ -19,25 +19,28 @@ humana registrada.
 
 ## Onde paramos
 
-**Fase 1 (Fundação) concluída em 2026-12-20, versão 0.1.0.**
+**Fase 2 (Ferramentas e execução) implementada em 2026-12-23, versão 0.2.0**, na branch
+`fase-2-sca` (PR para a `main` aguardando aprovação do Oscar).
 
 - [x] Branch padrão trocada para `main`.
 - [ ] Oscar: revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
+- [ ] Oscar: aprovar o envio da branch `fase-2-sca` e o PR para a `main`.
+- [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 
 ## Status por fase
 
 | Fase | Status | Entrega |
 | --- | --- | --- |
 | 1. Fundação | ✅ Concluída (2026-12-20) | Skill inicial + Gitleaks e Semgrep ponta a ponta |
-| 2. Ferramentas e execução | ⏳ Próxima | SCA (OSV-Scanner/Trivy), instalador, Bandit, SARIF |
-| 3. Web e APIs | ⬜ Não iniciada | ZAP, Schemathesis, cabeçalhos HTTP |
+| 2. Ferramentas e execução | ✅ Implementada (2026-12-23), PR pendente | SCA (OSV-Scanner/Trivy), instalador, Bandit, SARIF |
+| 3. Web e APIs | ⏳ Próxima | ZAP, Schemathesis, cabeçalhos HTTP |
 | 4. Mobile | ⬜ Não iniciada | MobSF, JADX, Apktool, MASVS |
 | 5. Infra e Cloud | ⬜ Não iniciada | Trivy, Checkov, Prowler, Kubescape |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
 | 7. Inteligência e relatórios | ⬜ Não iniciada | Relatório executivo, correlação, reteste |
 | 8. Validação final | ⬜ Não iniciada | Laboratório vulnerável, critérios de aceite |
 
-## O que existe hoje (Fase 1)
+## O que existe hoje (Fases 1 e 2)
 
 | Item | Onde |
 | --- | --- |
@@ -46,15 +49,16 @@ humana registrada.
 | Formato único de resultados | `schemas/finding.schema.json`, `audit.schema.json`, `tool-result.schema.json` |
 | Inventário tecnológico | `scripts/detect_stack.py` |
 | Verificação de ferramentas | `scripts/check_tools.py` |
+| Instalação guiada | `scripts/install_tools.py` (plano por padrão; `--tools X --yes` instala) |
 | Orquestração (`plan` e `run`) | `scripts/run_audit.py` |
-| Normalização e relatório | `scripts/normalize_results.py`, `scripts/generate_report.py`, `templates/technical_report.md` |
-| Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` |
+| Normalização e relatório | `scripts/normalize_results.py`, `scripts/generate_report.py`, `scripts/export_sarif.py`, `templates/technical_report.md` |
+| Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py` |
 | Referências | `references/owasp_top10.md`, `cwe_catalog.md`, `cvss_guide.md` |
-| Testes (66) | `tests/` — rodar com `python -m pytest` |
+| Testes (98) | `tests/` — rodar com `python -m pytest` |
 
 Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário → autorização gravada em
 `reports/authorizations/<projeto>.yaml` → `run_audit.py run <pasta> --authorization ...` →
-`reports/<auditoria>/` com `report.md`, `findings.json`, `raw/` e `audit-log.jsonl`.
+`reports/<auditoria>/` com `report.md`, `findings.json`, `findings.sarif`, `raw/` e `audit-log.jsonl`.
 
 ## Decisões tomadas
 
@@ -71,15 +75,23 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-20 | Autorização por projeto em `reports/authorizations/` (fora do git) | Não versionar dados de auditoria |
 | 2026-12-20 | Sugestão: Wazuh, Falco, Suricata e Zeek fora da v1.0 | São monitoramento contínuo, não auditoria |
 | 2026-12-20 | Testar cedo com app vulnerável (ex.: OWASP Juice Shop) | Não esperar a Fase 8 |
+| 2026-12-23 | Juice Shop adiado para depois da Fase 2 | Decisão do Oscar |
+| 2026-12-23 | OSV-Scanner e Trivy rodam juntos; mesma CVE no mesmo pacote/manifesto = 1 achado | Fontes diferentes se complementam sem duplicar |
+| 2026-12-23 | Trivy só faz dependências (`fs --scanners vuln`) na Fase 2 | Containers/IaC são escopo da Fase 5 |
+| 2026-12-23 | SCA é acionado por manifesto/lockfile (`dependency_manifest`), não por linguagem | Sem manifesto não há o que analisar |
+| 2026-12-23 | CVSS do OSV só é preenchido quando a versão da nota é inequívoca | Não inventar dado; a nota vai para a evidência |
+| 2026-12-23 | Instalador: plano por padrão; instala só com `--yes` + `--tools` nomeadas | Modo Guided; instalar muda a máquina |
+| 2026-12-23 | Instalar uma ferramenta não autoriza executá-la | Prowler/ZAP seguem com aprovação explícita |
+| 2026-12-23 | Operação pertinente não autorizada continua bloqueando a auditoria inteira (sugere `--operations`) | Manter o comportamento estrito da Fase 1 |
+| 2026-12-23 | Fixtures de SCA são saídas reais encurtadas; manifestos vulneráveis só em pastas temporárias nos testes | Evitar alertas do Dependabot no repositório |
 
-## Próximos passos (Fase 2)
+## Próximos passos
 
-1. Adaptador **OSV-Scanner** (SCA) e depois **Trivy** para dependências.
-2. **Bandit** para projetos Python.
-3. `scripts/install_tools.py`: instalação guiada (winget no Windows, pip/binário no WSL2),
-   sempre pedindo aprovação.
-4. Exportar resultados também em **SARIF**.
-5. Testar a auditoria completa contra o OWASP Juice Shop.
+1. Oscar aprovar o push da branch `fase-2-sca` e o PR para a `main`.
+2. **Fase 3 (Web e APIs):** OWASP ZAP (baseline passivo primeiro), Schemathesis e checagem de
+   cabeçalhos HTTP. Todas `explicit`: precisam de fluxo próprio de aprovação a cada execução.
+3. Teste completo contra o OWASP Juice Shop (adiado).
+4. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
 
 ## Observações técnicas
 
@@ -88,6 +100,13 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - No Windows, Semgrep roda melhor no WSL2.
 - O nome real do repositório é `Athos-cybresecurity` (com "cybre"); o plano original usava
   `athos-cybersecurity-engine`. Renomear é opcional.
+- Na máquina do Oscar o repositório está em `C:\Projetos\athos_Cybersecurity\Athos-cybresecurity`;
+  a pasta-mãe é outro repo git vazio (branch `master`) e não deve receber commits.
+- Ambiente em 2026-12-23: sem WSL2 e sem Docker. Instalados via winget: Gitleaks 8.30.1,
+  OSV-Scanner 2.8.1, Trivy 0.77.0. Bandit 1.9.4 via pip. Semgrep ausente (precisa de WSL2).
+- OSV-Scanner: sai com 1 quando acha vulnerabilidades e com 128 (sem arquivo de saída) quando
+  não há manifestos. Para `requirements.txt` ele resolve dependências indiretas pela internet.
+- OSV normaliza versões (`5.3` vira `5.3.0`); por isso a versão não entra no fingerprint de SCA.
 
 ## Diário
 
@@ -101,3 +120,16 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Branches: o PR 1 fechou quando a branch de trabalho foi renomeada para `master`. O código foi
   colocado na `main`, que agora é a padrão.
 - Criado este MEMORY.md e o CLAUDE.md com a rotina de leitura e atualização.
+
+### 2026-12-23
+- Início: 66 testes (65 passaram, 1 pulado por falta de Gitleaks/Semgrep). Plano da Fase 2
+  aprovado pelo Oscar; Juice Shop fica para depois.
+- Instalados via winget (com aprovação): OSV-Scanner, Trivy e Gitleaks.
+- Branch `fase-2-sca`: adaptadores OSV-Scanner, Trivy e Bandit; `install_tools.py`;
+  `export_sarif.py`; detecção de manifestos no `detect_stack`; limitações dinâmicas no relatório.
+- Correções achadas no caminho: autorização com YAML inválido dava traceback; projeto só com
+  `requirements.txt` não acionava o SCA; saída bruta do Bandit trazia trechos de código.
+- Teste real num projeto sintético (lodash 4.17.15, pyyaml 5.3, requests 2.19.1 + app.py):
+  32 achados (2 Critical); Trivy repetiu 12 achados do OSV, unificados; segredo do app de
+  teste ausente de todos os arquivos gerados.
+- Final: 98 testes (97 passaram, 1 pulado: execução real do Semgrep).

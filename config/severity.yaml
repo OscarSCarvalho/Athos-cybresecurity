@@ -30,3 +30,22 @@ tool_mapping:
     default: Medium
   gitleaks:
     default: High         # segredo exposto é sempre tratado como alto até análise
+  bandit:
+    HIGH: High
+    MEDIUM: Medium
+    LOW: Low
+    default: Medium
+  osv-scanner:            # usa a nota CVSS (levels acima); sem nota, a severidade do banco
+    CRITICAL: Critical
+    HIGH: High
+    MODERATE: Medium
+    MEDIUM: Medium
+    LOW: Low
+    default: Medium
+  trivy:
+    CRITICAL: Critical
+    HIGH: High
+    MEDIUM: Medium
+    LOW: Low
+    UNKNOWN: Medium
+    default: Medium

@@ -38,5 +38,7 @@ $limitations
 
 1. Revisar cada achado e marcar como *confirmado*, *não confirmado* ou *falso positivo*.
 2. Rotacionar imediatamente qualquer credencial apontada pelo Gitleaks.
-3. Corrigir por ordem de severidade e rodar a auditoria de novo (reteste).
-4. Evidências brutas e o log de operações estão na pasta desta auditoria (`raw/` e `audit-log.jsonl`).
+3. Atualizar as dependências vulneráveis para a versão corrigida indicada e rodar os testes do projeto.
+4. Corrigir por ordem de severidade e rodar a auditoria de novo (reteste).
+5. Evidências brutas e o log de operações estão na pasta desta auditoria (`raw/` e `audit-log.jsonl`).
+   O arquivo `findings.sarif` pode ser aberto no VS Code (SARIF Viewer) ou enviado ao GitHub Code Scanning.
