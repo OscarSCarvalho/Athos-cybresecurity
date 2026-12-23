@@ -30,11 +30,12 @@ def test_plano_nao_instala_e_marca_ferramentas_sensiveis(monkeypatch):
     plan = it.build_install_plan(env=WIN)
     names = [p["tool"] for p in plan]
     assert "gitleaks" in names and "osv-scanner" in names
-    assert "prowler" not in names                       # fase futura só com --all
+    assert "jadx" not in names                          # sem adaptador: só com --all
     text = it.format_install_plan(plan)
     assert "nada foi instalado" in text and "--yes" in text
 
     full = {p["tool"]: p for p in it.build_install_plan(include_future=True, env=WIN)}
+    assert full["jadx"]["sensitive"] is True             # mobile_reversing exige aprovação explícita
     assert full["prowler"]["sensitive"] is True          # cloud_audit exige aprovação explícita
     assert "instalar NÃO autoriza executar" in it.format_install_plan(list(full.values()))
 

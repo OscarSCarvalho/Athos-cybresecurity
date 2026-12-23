@@ -90,6 +90,13 @@ def _findings(findings: list[dict]) -> str:
     return "\n\n".join(blocks)
 
 
+def _cloud(cloud: dict | None) -> str:
+    if not cloud:
+        return "-"
+    return (f"{cloud['provider']} {cloud['account_id']} (perfil {cloud['profile']}; regiões "
+            f"{', '.join(cloud['regions'])}; serviços {', '.join(cloud['services'])})")
+
+
 def render(audit: dict) -> str:
     auth = audit.get("authorization", {})
     limitations = audit.get("limitations") or []
@@ -98,6 +105,7 @@ def render(audit: dict) -> str:
         target=audit["target"],
         target_url=_cell(audit.get("target_url") or "-"),
         target_file=_cell(audit.get("target_file") or "-"),
+        cloud=_cell(_cloud(audit.get("cloud"))),
         created_at=audit["created_at"],
         approved_by=_cell(auth.get("approved_by")),
         approved_at=_cell(auth.get("approved_at")),

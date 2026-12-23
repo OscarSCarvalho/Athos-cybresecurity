@@ -11,6 +11,7 @@ Cada módulo é uma especialidade. Uma pasta só é criada quando o módulo é i
 | `api_security/` | Fase 3 | `schemathesis_adapter.py` |
 | `infrastructure_security/` | Fase 5a | `trivy_config_adapter.py`, `checkov_adapter.py`, `kubescape_adapter.py`, `compose_config_adapter.py` (embutida); catálogo de equivalências em `iac.py` |
 | `mobile_security/` | Fase 4 | `mobile_config_adapter.py` (embutida), `mobsf_adapter.py` (partes comuns em `mobile.py`) |
+| `cloud_security/` | Fase 5b | `prowler_adapter.py` (conta AWS, somente leitura) |
 
 ## Contrato de um adaptador
 
@@ -30,6 +31,7 @@ OK_EXIT_CODES = {0, 1}      # códigos aceitos quando não há arquivo bruto (pa
 def sanitize_raw(raw): ...  # limpa a saída bruta antes de gravá-la (ex.: tirar trechos de código)
 TARGET_KIND = "url"         # adaptadores web: recebem a URL aprovada em vez da pasta do projeto
 TARGET_KIND = "file"        # adaptadores de pacote (MobSF): recebem o arquivo aprovado (APK/IPA)
+TARGET_KIND = "cloud"       # adaptadores de conta cloud (Prowler): usam o perfil/regiões/serviços aprovados
 def timeout(settings) -> int: ...       # tempo limite próprio (padrão: scan.tool_timeout_seconds)
 def tool_version(raw) -> str | None: ...  # versão real lida da saída (ex.: ferramenta via Docker)
 ```
@@ -42,6 +44,12 @@ Adaptadores `TARGET_KIND = "file"` recebem em `build_command` o caminho absoluto
 em `normalize`, o caminho relativo ao projeto (vai para o campo `file` dos achados). Achados mobile
 usam fingerprint por (app, verificação): a verificação embutida de manifestos e o MobSF não
 duplicam a mesma falha do mesmo package name/bundle id.
+
+Adaptadores `TARGET_KIND = "cloud"` recebem em `settings["runtime"]["approval"]` a aprovação usada
+(perfil, conta, regiões e serviços); o engine já confirmou que o perfil aponta para a conta aprovada.
+Achados de cloud usam fingerprint por (provedor, recurso, região, verificação), com o ARN em
+`location.endpoint` (não é um arquivo do projeto). O número da conta nunca vai para arquivos
+versionados: nas saídas brutas de teste ele vira `123456789012`.
 
 Achados de IaC usam fingerprint por (arquivo, recurso, verificação do catálogo `iac.CHECKS`):
 regras equivalentes de Trivy, Checkov e Kubescape viram um achado só. Para uma regra nova virar

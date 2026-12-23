@@ -97,6 +97,26 @@ python scripts/run_audit.py run "<pasta-do-projeto>" --authorization reports/aut
   --operations sast,mobile_reversing --target-file release/app-release.apk
 ```
 
+### 3d. Conta cloud (cloud_audit, Prowler) — aprovação explícita por conta
+Audita uma conta **AWS real**, só lendo configurações. Antes, explique ao usuário:
+- precisa de uma conta de teste, de um usuário IAM só com `SecurityAudit` + `ViewOnlyAccess` e de um
+  perfil da AWS CLI configurado pelo **próprio usuário** (`aws configure --profile <nome>`). Nunca
+  peça, abra, mostre ou copie chaves nem o arquivo `~/.aws/credentials`;
+- roda pela imagem Docker oficial do Prowler (~780 MB), com a pasta `~/.aws` montada só leitura e
+  o perfil passado pelo nome; precisa de internet (consulta as APIs da AWS); não custa nada;
+- nunca usa `--fixer` nem a plataforma paga (Prowler Cloud/App).
+
+Comece pequeno (uma região, poucos serviços). Após o "sim", grave a autorização **fora do git**
+(`reports/authorizations/`, nunca em arquivo versionado: ela tem o número da conta), com uma
+entrada `operation: cloud_audit`, `provider: aws`, `profile`, `account_id`, `regions`, `services`,
+`approved_by`, `approved_at` e `expires_at`. O engine confere a conta (`aws sts
+get-caller-identity`) antes do scan e para se for outra. Uso único, como no 3b.
+
+```bash
+python scripts/run_audit.py run "<pasta-vazia-do-laboratório>" \
+  --authorization reports/authorizations/<conta>.yaml --operations cloud_audit --cloud-profile <perfil>
+```
+
 ### 4. Executar o escopo aprovado
 ```bash
 python scripts/run_audit.py run "<pasta-do-projeto>" \
@@ -180,6 +200,7 @@ Ofereça reteste após as correções (rodar `run` de novo e comparar os IDs/fin
 | Kubescape | `iac_scan` | Manifestos Kubernetes/Helm do projeto (`--keep-local`, nada vai para a plataforma paga) |
 | docker-compose (embutida) | `iac_scan` | Privilégios, rede do servidor, socket do Docker, porta de banco aberta, senha no arquivo |
 | MobSF | `mobile_reversing` | Análise estática de APK/IPA no Docker, sem rede (manifesto, código, certificado, binários) |
+| Prowler | `cloud_audit` | Conta AWS (Docker, somente leitura): IAM, S3, CloudTrail, EC2 e outros serviços aprovados |
 
 OSV-Scanner e Trivy são acionados quando há manifestos/lockfiles (`requirements.txt`,
 `package-lock.json`, `go.mod`...). A mesma CVE no mesmo pacote vira um achado só.
@@ -192,7 +213,8 @@ python scripts/install_tools.py --tools osv-scanner,trivy --yes  # instala (wing
 ```
 Instalar muda a máquina do usuário: **mostre o plano e peça aprovação antes de usar `--yes`**,
 nomeando as ferramentas. Instalar não autoriza executar: ZAP, Schemathesis, MobSF e Prowler
-continuam exigindo aprovação explícita para rodar. O MobSF é instalado com `docker pull`. O ZAP precisa de Java 17+. No Windows, ferramentas instaladas pelo winget já são achadas na
+continuam exigindo aprovação explícita para rodar. O MobSF e o Prowler são instalados com `docker pull` (o Prowler não instala por pip no Windows:
+nomes de arquivo maiores que o limite de 260 caracteres). O ZAP precisa de Java 17+. No Windows, ferramentas instaladas pelo winget já são achadas na
 mesma sessão (o engine lê o PATH atualizado do registro).
 
 As demais ferramentas do catálogo aparecem no plano como "sem adaptador". JADX e Apktool ficam
