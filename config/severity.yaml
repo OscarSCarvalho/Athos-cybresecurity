@@ -55,3 +55,9 @@ tool_mapping:
     "1": Low
     "0": Informational
     default: Medium
+  mobsf:                  # severidade do MobSF ("secure", "good" e "suppressed" não viram achado)
+    high: High
+    warning: Medium
+    info: Informational
+    hotspot: Informational
+    default: Medium

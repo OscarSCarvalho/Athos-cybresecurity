@@ -163,18 +163,76 @@ tools:
     notes: "Só GET/HEAD por padrão; métodos de escrita exigem allow_write_methods na aprovação."
     last_validated: "2026-12-23"
 
+  # Mobile: a verificação de manifestos é embutida (sast); o MobSF analisa o pacote (APK/IPA) e
+  # tem aprovação "explicit": só roda com --operations mobile_reversing, --target-file e uma
+  # entrada em explicit_approvals com o caminho e o SHA-256 do arquivo (uso único).
+  mobile-config:
+    category: mobile_security
+    operation: sast
+    module: modules.mobile_security.mobile_config_adapter
+    builtin: true                  # scripts/mobile_check.py, roda com o Python do engine
+    binary: python
+    license: MIT (Athos)
+    implemented: true
+    triggers: [android, ios]
+    install:
+      windows: "Embutida no Athos"
+      linux: "Embutida no Athos"
+    last_validated: "2026-12-23"
+
   mobsf:
     category: mobile_security
     operation: mobile_reversing
+    module: modules.mobile_security.mobsf_adapter
     binary: docker
-    via_docker: true          # MobSF roda em container; aqui só verificamos o Docker
+    via_docker: true          # MobSF roda em container sem rede (scripts/mobsf_scan.py)
+    docker_image: "opensecurity/mobile-security-framework-mobsf:latest"
     version_args: [--version]
     license: GPL-3.0
-    implemented: false
+    implemented: true
     triggers: [android, ios]
     install:
+      windows: "Docker Desktop + docker pull opensecurity/mobile-security-framework-mobsf:latest (~2,6 GB)"
+      linux: "Docker + docker pull opensecurity/mobile-security-framework-mobsf:latest (~2,6 GB)"
       docker: "docker pull opensecurity/mobile-security-framework-mobsf:latest"
-    last_validated: "2026-12-20"
+    install_cmd:
+      windows: [docker, pull, "opensecurity/mobile-security-framework-mobsf:latest"]
+      linux: [docker, pull, "opensecurity/mobile-security-framework-mobsf:latest"]
+    notes: "Só análise estática, offline. Já usa JADX e Apktool por dentro do container."
+    last_validated: "2026-12-23"
+
+  # JADX e Apktool: catalogados para análise manual pelo analista; o MobSF já os usa por dentro.
+  jadx:
+    category: mobile_security
+    operation: mobile_reversing
+    binary: jadx
+    alt_binaries: [jadx.bat]
+    version_args: [--version]
+    license: Apache-2.0
+    implemented: false
+    triggers: [android]
+    install:
+      windows: "winget install Skylot.jadx  (precisa de Java 11+)"
+      linux: "https://github.com/skylot/jadx/releases (precisa de Java 11+)"
+    install_cmd:
+      windows: [winget, install, --id, Skylot.jadx, -e, --accept-source-agreements, --accept-package-agreements]
+    notes: "Decompilador de APK/DEX para Java. Uso manual, sem adaptador."
+    last_validated: "2026-12-23"
+
+  apktool:
+    category: mobile_security
+    operation: mobile_reversing
+    binary: apktool
+    alt_binaries: [apktool.bat]
+    version_args: [--version]
+    license: Apache-2.0
+    implemented: false
+    triggers: [android]
+    install:
+      windows: "Manual: https://apktool.org/docs/install (apktool.bat + apktool.jar no PATH) ou scoop install apktool"
+      linux: "https://apktool.org/docs/install"
+    notes: "Decodifica recursos e smali do APK. Uso manual, sem adaptador."
+    last_validated: "2026-12-23"
 
   prowler:
     category: cloud_security

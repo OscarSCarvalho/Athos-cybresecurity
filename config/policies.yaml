@@ -2,20 +2,21 @@
 #   automatic       -> executa sem pedir (apenas leitura de metadados)
 #   initial         -> exige authorization.yaml válido cobrindo a operação
 #   explicit        -> exige aprovação explícita do alvo e dos testes, a cada execução
+#                      (target: url = alvo é uma URL; target: file = alvo é um arquivo do projeto)
 #   specific        -> exige aprovação específica + ambiente controlado (laboratório)
 #   never_automatic -> nunca é feito pelo engine; só recomendado ao usuário
 operations:
   detect_stack:        {approval: automatic,       description: Identificar tecnologias}
   check_tools:         {approval: automatic,       description: Verificar ferramentas instaladas}
   read_local_files:    {approval: initial,         description: Analisar arquivos locais}
-  sast:                {approval: initial,         description: Análise estática de código (Semgrep)}
+  sast:                {approval: initial,         description: Análise estática de código e de manifestos mobile}
   secrets_scan:        {approval: initial,         description: Detecção de segredos sem revelar valores (Gitleaks)}
   dependency_scan:     {approval: initial,         description: Análise de dependências (SCA)}
   iac_scan:            {approval: initial,         description: Docker/Terraform em modo leitura}
   cloud_audit:         {approval: explicit,        description: Auditoria de contas cloud reais (somente leitura)}
-  api_testing:         {approval: explicit,        description: Testes de APIs}
-  dast:                {approval: explicit,        description: DAST em aplicações Web}
-  mobile_reversing:    {approval: explicit,        description: Engenharia reversa de APK/IPA}
+  api_testing:         {approval: explicit,        target: url,  description: Testes de APIs}
+  dast:                {approval: explicit,        target: url,  description: DAST em aplicações Web}
+  mobile_reversing:    {approval: explicit,        target: file, description: Análise estática de APK/IPA (MobSF)}
   exploitation:        {approval: specific,        description: Exploração de vulnerabilidades}
   modify_code:         {approval: never_automatic, description: Modificar código}
   apply_infra_changes: {approval: never_automatic, description: Corrigir infraestrutura}

@@ -7,10 +7,11 @@ O Claude é o **cérebro** (planeja, coordena, interpreta). As **ferramentas** f
 verificações técnicas. Toda execução segue o **modo Guided**: nada sensível roda sem
 autorização registrada.
 
-> Versão 0.3.0 — Fase 3 (Web e APIs). Disponível: inventário tecnológico, verificação e
+> Versão 0.4.0 — Fase 4 (Mobile). Disponível: inventário tecnológico, verificação e
 > instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE e
-> Bandit), dependências vulneráveis (OSV-Scanner e Trivy) e, com aprovação explícita de uso
-> único, testes dinâmicos: cabeçalhos HTTP, OWASP ZAP passivo e Schemathesis. Relatório
+> Bandit), dependências vulneráveis (OSV-Scanner e Trivy), verificação de manifestos Android/iOS
+> e, com aprovação explícita de uso único, testes dinâmicos (cabeçalhos HTTP, OWASP ZAP passivo
+> e Schemathesis) e análise estática de APK/IPA com o MobSF (Docker, sem rede). Relatório
 > Markdown e exportação SARIF.
 
 > **Retomando o trabalho?** Leia o [`MEMORY.md`](MEMORY.md) (onde paramos e próximos passos).
@@ -22,10 +23,13 @@ autorização registrada.
 plan (automático)  ->  você aprova  ->  run (escopo aprovado)  ->  Claude analisa e explica
 detect_stack                           gitleaks, semgrep, bandit   findings.json + report.md
 check_tools                            osv-scanner, trivy          findings.sarif
-                                       normalização p/ schema      audit-log.jsonl
+                                       manifestos mobile           audit-log.jsonl
+                                       normalização p/ schema
 
 aprovação explícita (uso único)  ->  run --operations dast,api_testing --target-url URL
                                      cabeçalhos HTTP, ZAP passivo, Schemathesis
+                                 ->  run --operations mobile_reversing --target-file app.apk
+                                     MobSF (Docker, sem rede, só análise estática)
 ```
 
 ## Instalação
@@ -53,8 +57,13 @@ instalação fica registrada em `reports/install-log.jsonl`. No Windows usa o wi
 | Trivy | `winget install AquaSecurity.Trivy` | apt/rpm/binário em trivy.dev |
 | OWASP ZAP (precisa de Java 17+) | `winget install ZAP.ZAP` | zaproxy.org/download |
 | Schemathesis | `pip install schemathesis` | `pip install schemathesis` |
+| MobSF (precisa do Docker) | `docker pull opensecurity/mobile-security-framework-mobsf:latest` | idem |
+| JADX (uso manual) | `winget install Skylot.jadx` | github.com/skylot/jadx/releases |
+| Apktool (uso manual) | apktool.org/docs/install | apktool.org/docs/install |
 
-A verificação de cabeçalhos HTTP é embutida no Athos (não precisa instalar nada).
+As verificações de cabeçalhos HTTP e de manifestos mobile são embutidas no Athos (não precisam
+de instalação). O MobSF já usa JADX e Apktool por dentro do container; os dois ficam no
+catálogo só para análise manual.
 
 ### Registrar como Skill do Claude Code
 
@@ -95,8 +104,16 @@ python scripts/run_audit.py run /caminho/do/projeto --authorization reports/auth
   --operations dast,api_testing --target-url http://127.0.0.1:3000
 ```
 
+```bash
+# 5. (Opcional) Análise de um APK/IPA: o plan mostra o SHA-256 do pacote; a entrada em
+#    explicit_approvals leva target_file + sha256
+python scripts/run_audit.py run /caminho/do/projeto --authorization reports/authorizations/projeto.yaml \
+  --operations mobile_reversing --target-file release/app-release.apk
+```
+
 Cada aprovação explícita vale **uma execução**: o engine grava `used_at` no arquivo e recusa
-reutilizá-la. Alvos fora de localhost/rede privada exigem `allow_external: true`.
+reutilizá-la. Alvos fora de localhost/rede privada exigem `allow_external: true`. Na análise de
+pacote mobile, um arquivo alterado depois da aprovação é bloqueado (o SHA-256 não confere).
 
 Resultado em `reports/<data>-<projeto>/`:
 
@@ -117,7 +134,8 @@ A pasta `reports/` é ignorada pelo git: relatórios de segurança não devem se
 | Identificar tecnologias, verificar ferramentas | automática |
 | SAST, segredos, dependências, IaC (leitura) | autorização inicial do projeto |
 | DAST e testes de API (sistema rodando) | aprovação explícita de uso único, com URL |
-| Mobile, cloud real | aprovação explícita (fases futuras) |
+| Análise de pacote mobile (APK/IPA, MobSF) | aprovação explícita de uso único, com arquivo + SHA-256 |
+| Cloud real | aprovação explícita (fases futuras) |
 | Scan ativo, exploração | aprovação específica + laboratório (fases futuras) |
 | Modificar código / infraestrutura | nunca automático |
 
@@ -130,10 +148,10 @@ SKILL.md              instruções da Skill (carregamento progressivo das refer�
 config/               settings, catálogo de ferramentas, severidade, políticas, autorização
 schemas/              finding / audit / tool-result (JSON Schema 2020-12)
 scripts/              detect_stack, check_tools, install_tools, run_audit, normalize_results,
-                      generate_report, export_sarif, http_check
+                      generate_report, export_sarif, http_check, mobile_check, mobsf_scan
 modules/              adaptadores por especialidade (secrets, code_security, dependency_security,
-                      web_security, api_security)
-references/           OWASP Top 10:2025, OWASP API Top 10:2023, CWE, CVSS
+                      web_security, api_security, mobile_security)
+references/           OWASP Top 10:2025, OWASP API Top 10:2023, OWASP MASVS v2, CWE, CVSS
 templates/            modelo do relatório técnico
 tests/                Pytest com fixtures e saídas reais das ferramentas
 ```
@@ -146,11 +164,17 @@ python -m pytest
 
 Os testes de execução real rodam as ferramentas que estiverem instaladas e pulam as demais:
 Gitleaks + Semgrep (regras locais, sem internet), Gitleaks + Bandit (sem internet),
-OSV-Scanner + Trivy (**precisa de internet**: OSV.dev e banco do Trivy), ZAP e Schemathesis.
+OSV-Scanner + Trivy (**precisa de internet**: OSV.dev e banco do Trivy), ZAP, Schemathesis e
+MobSF (precisa do Docker rodando e da imagem; leva ~1 minuto).
 
 Os testes web usam um **laboratório local** (`tests/fixtures/lab_server.py`): um servidor
 Python propositalmente inseguro que sobe em 127.0.0.1 só durante o teste. Para usá-lo à mão:
 `python tests/fixtures/lab_server.py 8099`.
+
+Os testes mobile usam apps de laboratório em `tests/fixtures/projects/vulnerable_android_app` e
+`vulnerable_ios_app`. O APK é compilado na hora por `tests/fixtures/build_lab_apk.py` com o
+Android SDK local (aapt2, d8, apksigner) e um JDK, sem Gradle e sem internet; sem SDK, o teste
+real do MobSF é pulado.
 
 ## Limitações
 
@@ -167,11 +191,14 @@ Python propositalmente inseguro que sobe em 127.0.0.1 só durante o teste. Para 
 - DAST nesta fase é **passivo**: o ZAP só segue links (GET), sem enviar formulários e sem
   ataques; páginas atrás de login não são cobertas. A verificação de cabeçalhos não testa TLS.
 - Schemathesis roda sem autenticação e, por padrão, só com GET/HEAD; precisa do contrato OpenAPI.
+- Mobile: a verificação embutida lê o código-fonte (não o manifesto final mesclado pelo build). O
+  MobSF faz só análise estática, sem rede e sem executar o app (sem emulador nem Frida); regras de
+  código apontam classes decompiladas, e apps ofuscados podem ter decompilação incompleta.
 
 ## Roadmap
 
-1. Fundação · 2. Ferramentas e execução · 3. **Web e APIs** (esta versão: DAST passivo e testes de API) ·
-4. Mobile · 5. Infraestrutura e Cloud · 6. Produção e Runtime · 7. Inteligência e relatórios ·
+1. Fundação · 2. Ferramentas e execução · 3. Web e APIs · 4. **Mobile** (esta versão: manifestos e
+MobSF estático) · 5. Infraestrutura e Cloud · 6. Produção e Runtime · 7. Inteligência e relatórios ·
 8. Validação final.
 
 ## Licença

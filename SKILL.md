@@ -1,6 +1,6 @@
 ---
 name: athos-security-audit
-description: Auditoria de segurança de software no modo Guided (Athos Cybersecurity Engine). Use quando o usuário pedir auditoria, análise ou revisão de segurança de um projeto, busca de segredos expostos, SAST, dependências vulneráveis, teste de aplicação web/API (DAST), ou mencionar o Athos. Claude planeja e interpreta; ferramentas open source (Gitleaks, Semgrep, Bandit, OSV-Scanner, Trivy, OWASP ZAP, Schemathesis) fazem as verificações.
+description: Auditoria de segurança de software no modo Guided (Athos Cybersecurity Engine). Use quando o usuário pedir auditoria, análise ou revisão de segurança de um projeto, busca de segredos expostos, SAST, dependências vulneráveis, teste de aplicação web/API (DAST), análise de app Android/iOS (APK/IPA), ou mencionar o Athos. Claude planeja e interpreta; ferramentas open source (Gitleaks, Semgrep, Bandit, OSV-Scanner, Trivy, OWASP ZAP, Schemathesis, MobSF) fazem as verificações.
 ---
 
 # Athos Cybersecurity Engine — `/athos-security-audit`
@@ -26,11 +26,13 @@ Chame os scripts com `python <pasta-da-skill>/scripts/<script>.py`.
    Sempre informe o que **não** foi coberto.
 6. **Nunca modifique código ou infraestrutura** do projeto auditado sem pedido explícito.
    Correções são recomendadas, não aplicadas.
-7. **Teste dinâmico só com aprovação explícita, a cada execução.** DAST e testes de API
-   enviam requisições a um sistema rodando: peça ao usuário a URL, explique o que será enviado
-   e registre uma aprovação de uso único (passo 3b). Nunca reaproveite uma aprovação usada.
-8. Scan ativo/ataques, testes autenticados, engenharia reversa mobile, auditoria de cloud real
-   e exploração **não estão disponíveis nesta versão**. Se pedirem, explique que chegam depois.
+7. **Teste dinâmico e análise de pacote mobile só com aprovação explícita, a cada execução.**
+   DAST e testes de API enviam requisições a um sistema rodando; o MobSF decompila um APK/IPA.
+   Peça ao usuário o alvo (URL ou arquivo), explique o que será feito e registre uma aprovação de
+   uso único (passos 3b e 3c). Nunca reaproveite uma aprovação usada.
+8. Scan ativo/ataques, testes autenticados, análise mobile dinâmica (emulador/Frida), auditoria
+   de cloud real e exploração **não estão disponíveis nesta versão**. Se pedirem, explique que
+   chegam depois.
 
 ## Fluxo de trabalho
 
@@ -77,6 +79,24 @@ python scripts/run_audit.py run "<pasta-do-projeto>" --authorization reports/aut
 Operações explícitas nunca rodam sem `--operations`. Para rodar estático e dinâmico juntos,
 liste todas (ex.: `--operations sast,secrets_scan,dependency_scan,dast`).
 
+### 3c. Pacote mobile (mobile_reversing, MobSF) — aprovação explícita por arquivo
+Projetos Android/iOS já recebem, na operação `sast`, a verificação embutida de manifestos
+(`AndroidManifest.xml`, Network Security Config, `build.gradle`, `Info.plist`). Analisar o
+**pacote** (APK/IPA) é outra coisa: o MobSF descompacta e decompila o app. Antes, explique:
+- roda no Docker, **sem rede** (nada sai da máquina), e o container é apagado no fim;
+- só análise estática: o app não é instalado nem executado; leva ~1 minuto (mais em apps grandes);
+- precisa do Docker rodando e da imagem do MobSF (~2,6 GB; instalar com `install_tools.py`).
+
+O `plan` lista os pacotes encontrados com o SHA-256. Após o "sim", acrescente em
+`explicit_approvals` uma entrada com `operation: mobile_reversing`, `target_file` (relativo à
+pasta do projeto), `sha256` do arquivo, `approved_by`, `approved_at` e `expires_at`. Se o arquivo
+mudar depois da aprovação, o engine bloqueia (o hash não confere). Uso único, como no 3b.
+
+```bash
+python scripts/run_audit.py run "<pasta-do-projeto>" --authorization reports/authorizations/<projeto>.yaml \
+  --operations sast,mobile_reversing --target-file release/app-release.apk
+```
+
 ### 4. Executar o escopo aprovado
 ```bash
 python scripts/run_audit.py run "<pasta-do-projeto>" \
@@ -102,6 +122,13 @@ framework). Achados de API (`api_security`): erro 5xx (ST101) é entrada não tr
 (autenticação/autorização) são os mais graves. Conformidade com o contrato (ST103...) é
 `Informational`.
 
+Achados mobile (`mobile_security`) trazem o controle do OWASP MASVS no campo `owasp`. Quando a
+verificação embutida e o MobSF apontam a mesma falha, fica um achado só (com o arquivo do
+código-fonte). Regras de código do MobSF apontam classes **decompiladas** (ex.:
+`com/app/Main.java`): localize o arquivo-fonte correspondente antes de confirmar. Um componente
+exportado só é grave se fizer algo sensível; "possíveis segredos" do MobSF têm muitos falsos
+positivos: confira o nome no código, sem reproduzir o valor.
+
 ### 6. Entregar
 Resuma para o usuário: principais riscos, o que foi confirmado, o plano de correção em ordem
 de prioridade e as limitações. Aponte o `report.md` como relatório técnico completo.
@@ -113,6 +140,7 @@ Ofereça reteste após as correções (rodar `run` de novo e comparar os IDs/fin
 | --- | --- |
 | `references/owasp_top10.md` | Classificar achados de aplicações web |
 | `references/owasp_api_top10.md` | Classificar achados de APIs (Schemathesis) |
+| `references/owasp_masvs.md` | Classificar achados mobile (MASVS v2) |
 | `references/cwe_catalog.md` | Entender/explicar um CWE apontado |
 | `references/cvss_guide.md` | Justificar ou ajustar severidade |
 | `schemas/finding.schema.json` | Campos do formato único de achados |
@@ -131,6 +159,8 @@ Ofereça reteste após as correções (rodar `run` de novo e comparar os IDs/fin
 | Cabeçalhos HTTP (embutida) | `dast` | HSTS, CSP, clickjacking, cookies, versão do servidor (1 GET) |
 | OWASP ZAP | `dast` | Spider + análise passiva (só GET, sem formulários, sem ataques) |
 | Schemathesis | `api_testing` | Testes gerados do OpenAPI (só GET/HEAD por padrão) |
+| Manifestos mobile (embutida) | `sast` | debuggable, backup, HTTP, componentes exportados, minSdk, ATS do iOS |
+| MobSF | `mobile_reversing` | Análise estática de APK/IPA no Docker, sem rede (manifesto, código, certificado, binários) |
 
 OSV-Scanner e Trivy são acionados quando há manifestos/lockfiles (`requirements.txt`,
 `package-lock.json`, `go.mod`...). A mesma CVE no mesmo pacote vira um achado só.
@@ -142,8 +172,9 @@ python scripts/install_tools.py                                  # só mostra o 
 python scripts/install_tools.py --tools osv-scanner,trivy --yes  # instala (winget/pip)
 ```
 Instalar muda a máquina do usuário: **mostre o plano e peça aprovação antes de usar `--yes`**,
-nomeando as ferramentas. Instalar não autoriza executar: ZAP, Schemathesis e Prowler continuam
-exigindo aprovação explícita para rodar. O ZAP precisa de Java 17+. No Windows, ferramentas instaladas pelo winget já são achadas na
+nomeando as ferramentas. Instalar não autoriza executar: ZAP, Schemathesis, MobSF e Prowler
+continuam exigindo aprovação explícita para rodar. O MobSF é instalado com `docker pull`. O ZAP precisa de Java 17+. No Windows, ferramentas instaladas pelo winget já são achadas na
 mesma sessão (o engine lê o PATH atualizado do registro).
 
-As demais ferramentas do catálogo aparecem no plano como "fase futura".
+As demais ferramentas do catálogo aparecem no plano como "sem adaptador". JADX e Apktool ficam
+só catalogados para análise manual (o MobSF já os usa por dentro).

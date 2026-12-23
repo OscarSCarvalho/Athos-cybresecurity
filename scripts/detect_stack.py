@@ -280,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
         print(format_stack(stack))
         print("\nFerramentas recomendadas:")
         for r in recs:
-            status = "disponível no engine" if r["implemented"] else "fase futura"
+            status = "disponível no engine" if r["implemented"] else "sem adaptador"
             print(f"  - {r['tool']:<13} {r['operation']:<16} aprovação={r['approval']:<9} {status} ({r['reason']})")
     return 0
 

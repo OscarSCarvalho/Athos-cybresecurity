@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lab Athos</string>
+    <!-- valor FALSO de laboratório: não pode aparecer em nenhum relatório -->
+    <string name="api_key">athos-lab-chave-falsa-0001</string>
+</resources>

@@ -5,6 +5,7 @@
 | Auditoria | `$audit_id` |
 | Projeto | `$target` |
 | URL testada (DAST/API) | $target_url |
+| Pacote mobile analisado | $target_file |
 | Data | $created_at |
 | Aprovado por | $approved_by ($approved_at) |
 | Ambiente | $environment |

@@ -1,0 +1,290 @@
+{
+ "version": "v4.7.2",
+ "file_name": "athos-app.apk",
+ "app_name": "Lab Athos",
+ "app_type": "apk",
+ "size": "0.02MB",
+ "md5": "e919afa98da7eb52e1253dba6f33d742",
+ "sha1": "4e10e051f3e74267f2476c25f7e074c9dbbb2011",
+ "sha256": "a94ca6908098d6b144ff484d80dd47138ea0b21361edb23714c033ca7b2ade98",
+ "package_name": "com.athos.lab",
+ "main_activity": ".MainActivity",
+ "target_sdk": "34",
+ "max_sdk": "",
+ "min_sdk": "21",
+ "version_name": "1.0",
+ "version_code": "1",
+ "permissions": {
+  "android.permission.INTERNET": {
+   "status": "normal",
+   "info": "full Internet access",
+   "description": "Allows an application to create network sockets."
+  },
+  "android.permission.READ_CONTACTS": {
+   "status": "dangerous",
+   "info": "read contact data",
+   "description": "Allows an application to read all of the contact (address) data stored on your phone. Malicious applications can use this to send your data to other people."
+  }
+ },
+ "manifest_analysis": {
+  "manifest_findings": [
+   {
+    "rule": "vulnerable_os_version",
+    "title": "App can be installed on a vulnerable unpatched Android version 5.0-5.0.2, [minSdk=21]",
+    "severity": "high",
+    "description": "This application can be installed on an older version of android that has multiple unfixed vulnerabilities. These devices won't receive reasonable security updates from Google. Support an Android version => 10, API 29 to receive reasonable security updates.",
+    "name": "App can be installed on a vulnerable unpatched Android version 5.0-5.0.2, [minSdk=21]",
+    "component": [
+     "5.0-5.0.2",
+     "21"
+    ]
+   },
+   {
+    "rule": "clear_text_traffic",
+    "title": "Clear text traffic is Enabled For App[android:usesCleartextTraffic=true]",
+    "severity": "high",
+    "description": "The app intends to use cleartext network traffic, such as cleartext HTTP, FTP stacks, DownloadManager, and MediaPlayer. The default value for apps that target API level 27 or lower is \"true\". Apps that target API level 28 or higher default to \"false\". The key reason for avoiding cleartext traffic is the lack of confidentiality, authenticity, and protections against tampering; a network attacker can eavesdrop on transmitted data and also modify it without being detected.",
+    "name": "Clear text traffic is Enabled For App [android:usesCleartextTraffic=true]",
+    "component": []
+   },
+   {
+    "rule": "has_network_security",
+    "title": "App has a Network Security Configuration[android:networkSecurityConfig=@xml/network_security_config]",
+    "severity": "info",
+    "description": "The Network Security Configuration feature lets apps customize their network security settings in a safe, declarative configuration file without modifying app code. These settings can be configured for specific domains and for a specific app. ",
+    "name": "App has a Network Security Configuration [android:networkSecurityConfig=@xml/network_security_config]",
+    "component": [
+     "@xml/network_security_config"
+    ]
+   },
+   {
+    "rule": "app_is_debuggable",
+    "title": "Debug Enabled For App [android:debuggable=true]",
+    "severity": "high",
+    "description": "Debugging was enabled on the app which makes it easier for reverse engineers to hook a debugger to it. This allows dumping a stack trace and accessing debugging helper classes.",
+    "name": "Debug Enabled For App [android:debuggable=true]",
+    "component": []
+   },
+   {
+    "rule": "app_allowbackup",
+    "title": "Application Data can be Backed up [android:allowBackup=true]",
+    "severity": "warning",
+    "description": "This flag allows anyone to backup your application data via adb. It allows users who have enabled USB debugging to copy application data off of the device.",
+    "name": "Application Data can be Backed up [android:allowBackup=true]",
+    "component": []
+   },
+   {
+    "rule": "explicitly_exported",
+    "title": "Activity (.AdminActivity) is not Protected. [android:exported=true]",
+    "severity": "warning",
+    "description": "An Activity is found to be shared with other apps on the device therefore leaving it accessible to any other application on the device.",
+    "name": "Activity .AdminActivity is not Protected. [android:exported=true]",
+    "component": [
+     "Activity",
+     ".AdminActivity"
+    ]
+   },
+   {
+    "rule": "explicitly_exported",
+    "title": "Broadcast Receiver (.SyncReceiver) is not Protected. [android:exported=true]",
+    "severity": "warning",
+    "description": "A Broadcast Receiver is found to be shared with other apps on the device therefore leaving it accessible to any other application on the device.",
+    "name": "Broadcast Receiver .SyncReceiver is not Protected. [android:exported=true]",
+    "component": [
+     "Broadcast Receiver",
+     ".SyncReceiver"
+    ]
+   },
+   {
+    "rule": "explicitly_exported",
+    "title": "Content Provider (.NotesProvider) is not Protected. [android:exported=true]",
+    "severity": "warning",
+    "description": "A Content Provider is found to be shared with other apps on the device therefore leaving it accessible to any other application on the device.",
+    "name": "Content Provider .NotesProvider is not Protected. [android:exported=true]",
+    "component": [
+     "Content Provider",
+     ".NotesProvider"
+    ]
+   },
+   {
+    "rule": "exported_protected_permission_not_defined",
+    "title": "Service (.ProtectedService) is Protected by a permission, but the protection level of the permission should be checked. Permission: com.athos.lab.permission.BIND [android:exported=true]",
+    "severity": "warning",
+    "description": "A Service is found to be shared with other apps on the device therefore leaving it accessible to any other application on the device. It is protected by a permission which is not defined in the analysed application. As a result, the protection level of the permission should be checked where it is defined. If it is set to normal or dangerous, a malicious application can request and obtain the permission and interact with the component. If it is set to signature, only applications signed with the same certificate can obtain the permission.",
+    "name": "Service .ProtectedService is Protected by a permission, but the protection level of the permission should be checked. [Permission: com.athos.lab.permission.BIND] [android:exported=true]",
+    "component": [
+     "Service",
+     ".ProtectedService",
+     "Permission: com.athos.lab.permission.BIND"
+    ]
+   }
+  ],
+  "manifest_summary": {
+   "high": 3,
+   "warning": 5,
+   "info": 1,
+   "suppressed": 0
+  }
+ },
+ "network_security": {
+  "network_findings": [
+   {
+    "scope": [
+     "*"
+    ],
+    "description": "Base config is insecurely configured to permit clear text traffic to all domains.",
+    "severity": "high"
+   },
+   {
+    "scope": [
+     "*"
+    ],
+    "description": "Base config is configured to trust system certificates.",
+    "severity": "warning"
+   },
+   {
+    "scope": [
+     "*"
+    ],
+    "description": "Base config is configured to trust user installed certificates.",
+    "severity": "high"
+   }
+  ],
+  "network_summary": {
+   "high": 2,
+   "warning": 1,
+   "info": 0,
+   "secure": 0
+  }
+ },
+ "binary_analysis": [],
+ "code_analysis": {
+  "findings": {
+   "android_insecure_random": {
+    "files": {
+     "com/athos/lab/MainActivity.java": "9"
+    },
+    "metadata": {
+     "cvss": 7.5,
+     "cwe": "CWE-330: Use of Insufficiently Random Values",
+     "owasp-mobile": "M5: Insufficient Cryptography",
+     "ref": "https://github.com/MobSF/owasp-mstg/blob/master/Document/0x04g-Testing-Cryptography.md#weak-random-number-generators",
+     "masvs": "MSTG-CRYPTO-6",
+     "description": "The App uses an insecure Random Number Generator.",
+     "severity": "warning"
+    }
+   },
+   "android_logging": {
+    "files": {
+     "com/athos/lab/MainActivity.java": "26"
+    },
+    "metadata": {
+     "cvss": 7.5,
+     "cwe": "CWE-532: Insertion of Sensitive Information into Log File",
+     "owasp-mobile": "",
+     "masvs": "MSTG-STORAGE-3",
+     "ref": "https://github.com/MobSF/owasp-mstg/blob/master/Document/0x05d-Testing-Data-Storage.md#logs",
+     "description": "The App logs information. Sensitive information should never be logged.",
+     "severity": "info"
+    }
+   },
+   "android_webview": {
+    "files": {
+     "com/athos/lab/MainActivity.java": "20,19"
+    },
+    "metadata": {
+     "cvss": 8.8,
+     "cwe": "CWE-749: Exposed Dangerous Method or Function",
+     "owasp-mobile": "M1: Improper Platform Usage",
+     "masvs": "MSTG-PLATFORM-7",
+     "ref": "https://github.com/MobSF/owasp-mstg/blob/master/Document/0x05h-Testing-Platform-Interaction.md#testing-javascript-execution-in-webviews-mstg-platform-5",
+     "description": "Insecure WebView Implementation. Execution of user controlled code in WebView is a critical Security Hole.",
+     "severity": "warning"
+    }
+   },
+   "android_sql_raw_query": {
+    "files": {
+     "com/athos/lab/MainActivity.java": "4,45"
+    },
+    "metadata": {
+     "cvss": 5.9,
+     "cwe": "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+     "owasp-mobile": "M7: Client Code Quality",
+     "masvs": "",
+     "ref": "https://github.com/MobSF/owasp-mstg/blob/master/Document/0x04h-Testing-Code-Quality.md#injection-flaws-mstg-arch-2-and-mstg-platform-2",
+     "description": "App uses SQLite Database and execute raw SQL query. Untrusted user input in raw SQL queries can cause SQL Injection. Also sensitive information should be encrypted and written to the database.",
+     "severity": "warning"
+    }
+   },
+   "android_aes_ecb": {
+    "files": {
+     "com/athos/lab/MainActivity.java": "35"
+    },
+    "metadata": {
+     "cvss": 5.9,
+     "cwe": "CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
+     "owasp-mobile": "M5: Insufficient Cryptography",
+     "masvs": "MSTG-CRYPTO-2",
+     "ref": "https://github.com/MobSF/owasp-mstg/blob/master/Document/0x04g-Testing-Cryptography.md#weak-block-cipher-mode",
+     "description": "The App uses ECB mode in Cryptographic encryption algorithm. ECB mode is known to be weak as it results in the same ciphertext for identical blocks of plaintext.",
+     "severity": "high"
+    }
+   },
+   "android_md5": {
+    "files": {
+     "com/athos/lab/MainActivity.java": "31"
+    },
+    "metadata": {
+     "cvss": 7.4,
+     "cwe": "CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
+     "masvs": "MSTG-CRYPTO-4",
+     "owasp-mobile": "M5: Insufficient Cryptography",
+     "ref": "https://github.com/MobSF/owasp-mstg/blob/master/Document/0x04g-Testing-Cryptography.md#identifying-insecure-andor-deprecated-cryptographic-algorithms-mstg-crypto-4",
+     "description": "MD5 is a weak hash known to have hash collisions.",
+     "severity": "warning"
+    }
+   }
+  },
+  "summary": {
+   "high": 1,
+   "warning": 4,
+   "info": 1,
+   "secure": 0,
+   "suppressed": 0
+  }
+ },
+ "exported_count": {
+  "exported_activities": 1,
+  "exported_services": 1,
+  "exported_receivers": 1,
+  "exported_providers": 1
+ },
+ "secrets": [
+  "\"api_key\" : \"[OCULTADO]\""
+ ],
+ "certificate_analysis": {
+  "certificate_findings": [
+   [
+    "info",
+    "Application is signed with a code signing certificate",
+    "Signed Application"
+   ],
+   [
+    "warning",
+    "Application is signed with v1 signature scheme, making it vulnerable to Janus vulnerability on Android 5.0-8.0, if signed only with v1 signature scheme. Applications running on Android 5.0-7.0 signed with v1, and v2/v3 scheme is also vulnerable.",
+    "Application vulnerable to Janus Vulnerability"
+   ],
+   [
+    "high",
+    "Application signed with a debug certificate. Production application must not be shipped with a debug certificate.",
+    "Application signed with debug certificate"
+   ]
+  ],
+  "certificate_summary": {
+   "high": 1,
+   "warning": 1,
+   "info": 1
+  }
+ },
+ "secrets_total": 1
+}

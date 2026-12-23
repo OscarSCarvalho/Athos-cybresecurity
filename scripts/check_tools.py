@@ -92,6 +92,16 @@ def version_from_file(binary_path: str, pattern: str) -> str | None:
     return match.group(1) if match else None
 
 
+def docker_image_present(docker: str, image: str, timeout: int = 60) -> bool:
+    """A imagem já foi baixada? (falso também quando o Docker não está rodando)"""
+    try:
+        proc = subprocess.run([docker, "image", "inspect", image], capture_output=True, text=True,
+                              timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0
+
+
 def install_hint(cfg: dict, env: dict) -> str:
     hints = cfg.get("install", {})
     key = "windows" if env["is_windows"] else "linux"
@@ -111,6 +121,10 @@ def check_tool(name: str, cfg: dict, env: dict | None = None) -> dict:
         if path:
             break
     via_docker = bool(cfg.get("via_docker"))
+    hint = None
+    if path and via_docker and cfg.get("docker_image") and not docker_image_present(path, cfg["docker_image"]):
+        path = None   # sem a imagem (ou com o Docker parado) a ferramenta não roda
+        hint = f"Docker parado ou imagem ausente: docker pull {cfg['docker_image']}"
     if not path:
         version = None
     elif via_docker:
@@ -127,7 +141,7 @@ def check_tool(name: str, cfg: dict, env: dict | None = None) -> dict:
         "version": version,
         "implemented": bool(cfg.get("implemented")),
         "license": cfg.get("license"),
-        "install_hint": None if path else install_hint(cfg, env),
+        "install_hint": None if path else (hint or install_hint(cfg, env)),
     }
 
 
@@ -154,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Ambiente: {where} | Python {env['python']} | Docker: {'sim' if env['docker'] else 'não'}\n")
     for t in report["tools"]:
         mark = "OK " if t["installed"] else "-- "
-        fase = "" if t["implemented"] else " [fase futura]"
+        fase = "" if t["implemented"] else " [sem adaptador]"
         version = t["version"] or ("?" if t["installed"] else "não instalada")
         print(f"{mark}{t['tool']:<13} {version:<14}{fase}")
         if t["install_hint"]:

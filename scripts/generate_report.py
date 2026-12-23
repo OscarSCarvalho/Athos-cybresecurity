@@ -97,6 +97,7 @@ def render(audit: dict) -> str:
         audit_id=audit["audit_id"],
         target=audit["target"],
         target_url=_cell(audit.get("target_url") or "-"),
+        target_file=_cell(audit.get("target_file") or "-"),
         created_at=audit["created_at"],
         approved_by=_cell(auth.get("approved_by")),
         approved_at=_cell(auth.get("approved_at")),
