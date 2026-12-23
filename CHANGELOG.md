@@ -2,6 +2,37 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.4.0] - 2026-12-23 — Fase 4: Mobile
+
+### Adicionado
+- Verificação embutida de manifestos mobile (`scripts/mobile_check.py`, operação `sast`):
+  Android (`debuggable`, `allowBackup`, `usesCleartextTraffic`, componentes exportados sem
+  permissão, `minSdk`, Network Security Config com HTTP ou certificados do usuário) e iOS
+  (`Info.plist`: App Transport Security). Python puro, sem instalar nada.
+- Adaptador **MobSF** 4.7.2 (`scripts/mobsf_scan.py`), operação `mobile_reversing`: análise
+  estática de APK/IPA em container Docker **sem rede** (`--network none`), API chamada por dentro
+  do container com chave aleatória, container removido no fim. Aproveita manifesto, rede/ATS,
+  certificado, regras de código, proteções de binários, segredos (só nomes) e permissões perigosas.
+- **Aprovação explícita com alvo arquivo**: entrada em `explicit_approvals` com `target_file` e
+  `sha256`; arquivo alterado depois da aprovação é bloqueado. `run_audit.py run --target-file`;
+  o `plan` lista os pacotes APK/IPA do projeto com o SHA-256. `policies.yaml` ganha `target: url|file`.
+- Verificação embutida e MobSF unificam a mesma falha (fingerprint por app + verificação).
+- Achados mobile com o controle do **OWASP MASVS v2** no campo `owasp` (o MobSF usa IDs do v1,
+  convertidos); nova referência `references/owasp_masvs.md`.
+- `check_tools`: ferramentas via Docker checam se a imagem existe (`docker_image`); instalação do
+  MobSF por `install_tools.py` (`docker pull`).
+- JADX e Apktool catalogados para uso manual (sem adaptador).
+- Contrato de adaptadores: `TARGET_KIND = "file"`, `timeout(settings)` e `tool_version(raw)` opcionais.
+- Laboratório mobile: app Android e `Info.plist` propositalmente vulneráveis e
+  `tests/fixtures/build_lab_apk.py` (compila o APK com o Android SDK local, sem Gradle);
+  fixtures com saídas reais do MobSF (já limpas).
+- Relatório mostra o pacote mobile analisado.
+
+### Alterado
+- Limitações do relatório: "nenhum teste dinâmico" só depende de DAST/API; projetos Android/iOS
+  sem análise de pacote avisam que o APK/IPA não foi analisado.
+- Ferramentas sem adaptador aparecem como "sem adaptador" (antes "fase futura").
+
 ## [0.3.0] - 2026-12-23 — Fase 3: Web e APIs
 
 ### Adicionado
