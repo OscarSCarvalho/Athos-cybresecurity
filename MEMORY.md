@@ -19,13 +19,13 @@ humana registrada.
 
 ## Onde paramos
 
-**Fase 3 (Web e APIs) implementada em 2026-12-23, versão 0.3.0**, na branch `fase-3-web-api`
-(envio e PR para a `main` aguardando aprovação do Oscar). Fase 2 está na `main` (PR #2 e #3).
+**Fase 3 (Web e APIs) concluída em 2026-12-23, versão 0.3.0.** Merge do PR #4 (branch
+`fase-3-web-api`, já apagada) na `main` feito pelo Oscar em 2026-12-23 (commit `7b30134`).
 
 - [x] Branch padrão trocada para `main`.
 - [ ] Oscar: revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
 - [x] Branch `fase-2-sca` enviada e PR #2 com merge na `main`.
-- [ ] Oscar: aprovar o envio da branch `fase-3-web-api` e o PR para a `main`.
+- [x] Branch `fase-3-web-api` enviada e PR #4 com merge na `main`.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 
 ## Status por fase
@@ -34,7 +34,7 @@ humana registrada.
 | --- | --- | --- |
 | 1. Fundação | ✅ Concluída (2026-12-20) | Skill inicial + Gitleaks e Semgrep ponta a ponta |
 | 2. Ferramentas e execução | ✅ Concluída (2026-12-23, PR #2) | SCA (OSV-Scanner/Trivy), instalador, Bandit, SARIF |
-| 3. Web e APIs | ✅ Implementada (2026-12-23), PR pendente | Aprovação explícita de uso único, cabeçalhos HTTP, ZAP passivo, Schemathesis |
+| 3. Web e APIs | ✅ Concluída (2026-12-23, PR #4) | Aprovação explícita de uso único, cabeçalhos HTTP, ZAP passivo, Schemathesis |
 | 4. Mobile | ⏳ Próxima | MobSF, JADX, Apktool, MASVS |
 | 5. Infra e Cloud | ⬜ Não iniciada | Trivy, Checkov, Prowler, Kubescape |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
@@ -100,13 +100,12 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 
 ## Próximos passos
 
-1. Oscar aprovar o envio da branch `fase-3-web-api` e o PR para a `main`.
-2. **Fase 4 (Mobile):** MobSF, JADX, Apktool, checklist MASVS/MASTG (`mobile_reversing` é
+1. **Fase 4 (Mobile):** MobSF, JADX, Apktool, checklist MASVS/MASTG (`mobile_reversing` é
    `explicit`: reaproveitar `explicit_approvals`). MobSF precisa de Docker, que não está instalado.
-3. Teste completo contra o OWASP Juice Shop (adiado; precisa de Node.js ou Docker).
-4. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
+2. Teste completo contra o OWASP Juice Shop (adiado; precisa de Node.js ou Docker).
+3. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
    autenticados (ZAP/Schemathesis com login), testes de TLS (testssl.sh).
-5. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
+4. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
 
 ## Observações técnicas
 
@@ -167,3 +166,5 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Teste real contra o laboratório: 14 achados (ZAP, cabeçalhos e Schemathesis), segunda execução
   com a mesma aprovação bloqueada, valor do cookie de sessão ausente de todos os arquivos.
 - Final: 153 testes (152 passaram, 1 pulado: execução real do Semgrep).
+- PR #4 aberto e com merge na `main` pelo Oscar (commit `7b30134`); testes na `main`: 152
+  passaram, 1 pulado. Branch `fase-3-web-api` apagada; MEMORY.md atualizado via PR próprio.
