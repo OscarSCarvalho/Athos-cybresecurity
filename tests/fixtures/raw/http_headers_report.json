@@ -1,0 +1,78 @@
+{
+ "tool": "http-headers",
+ "url": "http://127.0.0.1:8099/",
+ "checked_at": "2026-12-23T17:30:22+00:00",
+ "status": 200,
+ "local_target": true,
+ "headers": {
+  "Server": "LabServer/1.0 ",
+  "Date": "Wed, 23 Dec 2026 17:30:22 GMT",
+  "Content-Type": "text/html; charset=utf-8",
+  "Content-Length": "201"
+ },
+ "cookies": [
+  {
+   "name": "session",
+   "attributes": [
+    "path"
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "id": "plain_http",
+   "passed": false,
+   "detail": "A URL usa HTTP sem criptografia. Alvo local/laboratório."
+  },
+  {
+   "id": "hsts",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "id": "csp",
+   "passed": false,
+   "detail": "Resposta sem Content-Security-Policy."
+  },
+  {
+   "id": "clickjacking",
+   "passed": false,
+   "detail": "Sem X-Frame-Options e sem frame-ancestors na CSP."
+  },
+  {
+   "id": "x_content_type_options",
+   "passed": false,
+   "detail": "X-Content-Type-Options diferente de 'nosniff' ou ausente."
+  },
+  {
+   "id": "referrer_policy",
+   "passed": false,
+   "detail": "Resposta sem Referrer-Policy."
+  },
+  {
+   "id": "server_version",
+   "passed": false,
+   "detail": "Cabeçalho Server: 'LabServer/1.0 '."
+  },
+  {
+   "id": "x_powered_by",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "id": "cookie_secure",
+   "passed": false,
+   "detail": "Cookies sem Secure: session."
+  },
+  {
+   "id": "cookie_httponly",
+   "passed": false,
+   "detail": "Cookies sem HttpOnly: session."
+  },
+  {
+   "id": "cookie_samesite",
+   "passed": false,
+   "detail": "Cookies sem SameSite: session."
+  }
+ ]
+}

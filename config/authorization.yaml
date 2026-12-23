@@ -9,5 +9,24 @@ approved_by: ""           # nome de quem aprovou
 approved_at: ""           # data ISO, ex.: 2026-12-20
 expires_at: ""            # data ISO opcional; vazio = sem expiração
 environment: local        # local | laboratorio | producao
-operations: []            # ex.: [sast, secrets_scan]
+operations: []            # ex.: [sast, secrets_scan, dependency_scan]
 notes: ""
+
+# Aprovações EXPLÍCITAS (dast, api_testing): uma entrada por execução aprovada no chat.
+# Cada entrada vale UMA vez: o engine grava used_at ao usar (e reescreve este arquivo).
+# Alvo fora de localhost/rede privada exige allow_external: true. api_testing não roda em producao.
+explicit_approvals: []
+# Exemplo:
+#   - operation: dast                     # dast = cabeçalhos HTTP + ZAP passivo
+#     target_url: "http://127.0.0.1:3000" # testes ficam restritos a esta origem e caminho
+#     approved_by: "Nome de quem aprovou"
+#     approved_at: "2026-12-23"
+#     expires_at: "2026-12-23"            # obrigatório
+#     allow_external: false
+#   - operation: api_testing              # Schemathesis
+#     target_url: "http://127.0.0.1:3000"
+#     openapi: "openapi.yaml"             # arquivo do projeto ou URL dentro do target_url
+#     allow_write_methods: false          # true libera POST/PUT/PATCH/DELETE (podem alterar dados)
+#     approved_by: "Nome de quem aprovou"
+#     approved_at: "2026-12-23"
+#     expires_at: "2026-12-23"

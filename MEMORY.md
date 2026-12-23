@@ -19,12 +19,13 @@ humana registrada.
 
 ## Onde paramos
 
-**Fase 2 (Ferramentas e execução) concluída em 2026-12-23, versão 0.2.0.** Merge do PR #2
-(branch `fase-2-sca`) na `main` feito pelo Oscar em 2026-12-23 (commit `ec14e28`).
+**Fase 3 (Web e APIs) implementada em 2026-12-23, versão 0.3.0**, na branch `fase-3-web-api`
+(envio e PR para a `main` aguardando aprovação do Oscar). Fase 2 está na `main` (PR #2 e #3).
 
 - [x] Branch padrão trocada para `main`.
 - [ ] Oscar: revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
 - [x] Branch `fase-2-sca` enviada e PR #2 com merge na `main`.
+- [ ] Oscar: aprovar o envio da branch `fase-3-web-api` e o PR para a `main`.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 
 ## Status por fase
@@ -33,14 +34,14 @@ humana registrada.
 | --- | --- | --- |
 | 1. Fundação | ✅ Concluída (2026-12-20) | Skill inicial + Gitleaks e Semgrep ponta a ponta |
 | 2. Ferramentas e execução | ✅ Concluída (2026-12-23, PR #2) | SCA (OSV-Scanner/Trivy), instalador, Bandit, SARIF |
-| 3. Web e APIs | ⏳ Próxima | ZAP, Schemathesis, cabeçalhos HTTP |
-| 4. Mobile | ⬜ Não iniciada | MobSF, JADX, Apktool, MASVS |
+| 3. Web e APIs | ✅ Implementada (2026-12-23), PR pendente | Aprovação explícita de uso único, cabeçalhos HTTP, ZAP passivo, Schemathesis |
+| 4. Mobile | ⏳ Próxima | MobSF, JADX, Apktool, MASVS |
 | 5. Infra e Cloud | ⬜ Não iniciada | Trivy, Checkov, Prowler, Kubescape |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
 | 7. Inteligência e relatórios | ⬜ Não iniciada | Relatório executivo, correlação, reteste |
 | 8. Validação final | ⬜ Não iniciada | Laboratório vulnerável, critérios de aceite |
 
-## O que existe hoje (Fases 1 e 2)
+## O que existe hoje (Fases 1 a 3)
 
 | Item | Onde |
 | --- | --- |
@@ -50,11 +51,14 @@ humana registrada.
 | Inventário tecnológico | `scripts/detect_stack.py` |
 | Verificação de ferramentas | `scripts/check_tools.py` |
 | Instalação guiada | `scripts/install_tools.py` (plano por padrão; `--tools X --yes` instala) |
-| Orquestração (`plan` e `run`) | `scripts/run_audit.py` |
+| Orquestração (`plan` e `run`) | `scripts/run_audit.py` (`--operations dast,api_testing --target-url URL` para testes dinâmicos) |
+| Aprovação explícita de uso único | `scripts/authorization.py` (`check_explicit`, `mark_explicit_used`) + `explicit_approvals` no arquivo do projeto |
+| Verificação de cabeçalhos HTTP (embutida) | `scripts/http_check.py` |
 | Normalização e relatório | `scripts/normalize_results.py`, `scripts/generate_report.py`, `scripts/export_sarif.py`, `templates/technical_report.md` |
-| Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py` |
-| Referências | `references/owasp_top10.md`, `cwe_catalog.md`, `cvss_guide.md` |
-| Testes (98) | `tests/` — rodar com `python -m pytest` |
+| Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py`, `modules/web_security/http_headers_adapter.py` e `zap_adapter.py`, `modules/api_security/schemathesis_adapter.py` |
+| Referências | `references/owasp_top10.md`, `owasp_api_top10.md`, `cwe_catalog.md`, `cvss_guide.md` |
+| Laboratório local para testes web | `tests/fixtures/lab_server.py` (127.0.0.1, porta livre) |
+| Testes (153) | `tests/` — rodar com `python -m pytest` |
 
 Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário → autorização gravada em
 `reports/authorizations/<projeto>.yaml` → `run_audit.py run <pasta> --authorization ...` →
@@ -70,7 +74,7 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-20 | Licença MIT | Padrão simples (pode mudar) |
 | 2026-12-20 | Semgrep usa `p/default` (precisa internet); testes usam regras locais | Rodar testes offline |
 | 2026-12-20 | Gitleaks sempre com `--redact=100`; segredos nunca copiados para resultados | Regra inviolável |
-| 2026-12-20 | Operações `explicit`/`specific` nunca rodam pelo `run_audit.py` | Modo Guided |
+| 2026-12-20 | Operações `explicit`/`specific` nunca rodam pelo `run_audit.py` (revisto em 2026-12-23: `explicit` roda com aprovação de uso único; `specific` continua bloqueada) | Modo Guided |
 | 2026-12-20 | Prowler = operação `cloud_audit` com aprovação explícita | Acessa contas reais |
 | 2026-12-20 | Autorização por projeto em `reports/authorizations/` (fora do git) | Não versionar dados de auditoria |
 | 2026-12-20 | Sugestão: Wazuh, Falco, Suricata e Zeek fora da v1.0 | São monitoramento contínuo, não auditoria |
@@ -84,13 +88,25 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-23 | Instalar uma ferramenta não autoriza executá-la | Prowler/ZAP seguem com aprovação explícita |
 | 2026-12-23 | Operação pertinente não autorizada continua bloqueando a auditoria inteira (sugere `--operations`) | Manter o comportamento estrito da Fase 1 |
 | 2026-12-23 | Fixtures de SCA são saídas reais encurtadas; manifestos vulneráveis só em pastas temporárias nos testes | Evitar alertas do Dependabot no repositório |
+| 2026-12-23 | Aprovação explícita = entrada em `explicit_approvals` com URL e validade, uso único (`used_at`) | "Aprovação a cada execução" do plano oficial |
+| 2026-12-23 | Operações explícitas nunca rodam por padrão; só com `--operations` e `--target-url` | Evitar teste dinâmico acidental |
+| 2026-12-23 | Alvo fora de localhost/rede privada exige `allow_external: true`; nomes de host contam como externos | Na dúvida, tratar como sistema real |
+| 2026-12-23 | `api_testing` não roda em ambiente `producao` | Gera muitas requisições |
+| 2026-12-23 | ZAP só passivo: spider sem enviar formulários (`postForm`/`processForm: false`), sem scan ativo | O spider padrão do ZAP enviou POST no laboratório |
+| 2026-12-23 | Schemathesis só GET/HEAD por padrão, sem fase "coverage" | A fase coverage envia métodos não declarados (TRACE) |
+| 2026-12-23 | Schemathesis com cache desligado (`schemathesis.toml` gerado ao lado da saída bruta) | O cache `.schemathesis/` guardava dados das requisições na pasta atual |
+| 2026-12-23 | Verificação de cabeçalhos é embutida (Python puro) e entra em `dast` junto com o ZAP | Funciona sem instalar nada; ZAP e ela não duplicam achados |
+| 2026-12-23 | Scan ativo, testes autenticados e TLS (testssl) ficam para depois | Exigem aprovação `specific`/credenciais |
 
 ## Próximos passos
 
-1. **Fase 3 (Web e APIs):** OWASP ZAP (baseline passivo primeiro), Schemathesis e checagem de
-   cabeçalhos HTTP. Todas `explicit`: precisam de fluxo próprio de aprovação a cada execução.
-2. Teste completo contra o OWASP Juice Shop (adiado).
-3. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
+1. Oscar aprovar o envio da branch `fase-3-web-api` e o PR para a `main`.
+2. **Fase 4 (Mobile):** MobSF, JADX, Apktool, checklist MASVS/MASTG (`mobile_reversing` é
+   `explicit`: reaproveitar `explicit_approvals`). MobSF precisa de Docker, que não está instalado.
+3. Teste completo contra o OWASP Juice Shop (adiado; precisa de Node.js ou Docker).
+4. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
+   autenticados (ZAP/Schemathesis com login), testes de TLS (testssl.sh).
+5. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
 
 ## Observações técnicas
 
@@ -106,6 +122,14 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - OSV-Scanner: sai com 1 quando acha vulnerabilidades e com 128 (sem arquivo de saída) quando
   não há manifestos. Para `requirements.txt` ele resolve dependências indiretas pela internet.
 - OSV normaliza versões (`5.3` vira `5.3.0`); por isso a versão não entra no fingerprint de SCA.
+- ZAP 2.17.1 (winget, usa o Java 22 instalado) fica em `C:\Program Files\ZAP\Zed Attack Proxy`, fora
+  do PATH. `zap.bat` só funciona com a pasta do ZAP como diretório atual; o adaptador chama
+  `java -jar zap-2.17.1.jar` direto. `zap -version` leva ~15 s; a versão vem do nome do `.jar`.
+  Uma execução passiva no laboratório leva ~17 s. O ZAP usa `%USERPROFILE%\ZAP` como pasta de dados.
+- Schemathesis 4.36.5 (pip, Python 3.13). Sai com 1 quando acha falhas. O relatório JSON
+  (`--report json`) é um resumo por código (ST101...) e operação, sem corpo das requisições.
+- Na geração positiva o Schemathesis quase não gera inteiros negativos; por isso o erro proposital
+  do laboratório dispara com IDs acima de 1 milhão.
 
 ## Diário
 
@@ -134,3 +158,12 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Final: 98 testes (97 passaram, 1 pulado: execução real do Semgrep).
 - PR #2 aberto e com merge na `main` pelo Oscar (commit `ec14e28`); testes na `main`: 97
   passaram, 1 pulado. MEMORY.md atualizado via PR próprio (branch `memory-fase-2-merge`).
+- Fase 3 aprovada pelo Oscar ("pode instalar e começar"); instalados ZAP 2.17.1 (winget) e
+  Schemathesis 4.36.5 (pip).
+- Branch `fase-3-web-api`: aprovação explícita de uso único, `--target-url`, verificação embutida
+  de cabeçalhos, ZAP passivo, Schemathesis só leitura, laboratório local para testes.
+- Achados no caminho: o spider do ZAP enviava POST (formulário de login) mesmo sem scan ativo, e a
+  fase "coverage" do Schemathesis enviava TRACE; ambos desligados. SARIF falhava com alvo relativo.
+- Teste real contra o laboratório: 14 achados (ZAP, cabeçalhos e Schemathesis), segunda execução
+  com a mesma aprovação bloqueada, valor do cookie de sessão ausente de todos os arquivos.
+- Final: 153 testes (152 passaram, 1 pulado: execução real do Semgrep).

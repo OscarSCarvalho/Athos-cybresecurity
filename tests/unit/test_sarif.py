@@ -65,3 +65,17 @@ def test_sarif_cli(vulnerable_app, tmp_path):
     src.write_text(json.dumps(_audit(vulnerable_app)), encoding="utf-8")
     assert export_sarif.main([str(src)]) == 0
     assert json.loads((tmp_path / "findings.sarif").read_text(encoding="utf-8"))["version"] == "2.1.0"
+
+
+def test_sarif_achados_web_usam_url_ou_operacao():
+    from conftest import load_raw_url
+
+    url = "http://127.0.0.1:8099"
+    findings = normalize("http-headers", load_raw_url("http_headers_report.json", url), url)
+    findings += normalize("schemathesis", load_raw_url("schemathesis_report.json", url), url)
+    audit = {"audit_id": "web", "target": "/tmp/proj", "tool_results": [], "findings": findings}
+    runs = {r["tool"]["driver"]["name"]: r for r in export_sarif.to_sarif(audit)["runs"]}
+    hh = runs["http-headers"]["results"][0]["locations"][0]
+    assert hh["physicalLocation"]["artifactLocation"]["uri"].startswith(url)
+    st = runs["schemathesis"]["results"][0]["locations"][0]
+    assert st["logicalLocations"][0]["fullyQualifiedName"].startswith("GET /api/items")

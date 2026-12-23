@@ -73,13 +73,23 @@ def _fresh_windows_path() -> str | None:
     return os.pathsep.join(parts) or None
 
 
-def find_binary(binary: str) -> str | None:
+def find_binary(binary: str, extra_dirs: list[str] | None = None) -> str | None:
+    """Procura no PATH, no PATH atualizado do Windows e em pastas de instalação conhecidas."""
     path = shutil.which(binary)
     if path is None and platform.system() == "Windows":
         fresh = _fresh_windows_path()
         if fresh:
             path = shutil.which(binary, path=fresh)
+    if path is None and extra_dirs:
+        path = shutil.which(binary, path=os.pathsep.join(os.path.expandvars(d) for d in extra_dirs))
     return path
+
+
+def version_from_file(binary_path: str, pattern: str) -> str | None:
+    """Versão lida do nome de um arquivo ao lado do binário (ex.: zap-2.17.1.jar), sem executá-lo."""
+    names = sorted(p.name for p in Path(binary_path).parent.glob(pattern))
+    match = _VERSION_RE.search(names[-1]) if names else None
+    return match.group(1) if match else None
 
 
 def install_hint(cfg: dict, env: dict) -> str:
@@ -90,19 +100,31 @@ def install_hint(cfg: dict, env: dict) -> str:
 
 def check_tool(name: str, cfg: dict, env: dict | None = None) -> dict:
     env = env or environment_info()
+    if cfg.get("builtin"):   # ferramenta embutida no engine (roda com o Python atual)
+        return {"tool": name, "installed": True, "via_docker": False, "path": sys.executable,
+                "version": load_config("settings")["engine"]["version"], "implemented": True,
+                "license": cfg.get("license"), "install_hint": None}
     path = None
+    extra_dirs = (cfg.get("search_paths") or {}).get("windows" if env["is_windows"] else "linux")
     for binary in [cfg["binary"], *cfg.get("alt_binaries", [])]:
-        path = find_binary(binary)
+        path = find_binary(binary, extra_dirs)
         if path:
             break
     via_docker = bool(cfg.get("via_docker"))
+    if not path:
+        version = None
+    elif via_docker:
+        version = "via Docker"
+    elif cfg.get("version_file"):
+        version = version_from_file(path, cfg["version_file"])
+    else:
+        version = get_version(path, cfg.get("version_args", ["--version"]))
     return {
         "tool": name,
         "installed": path is not None,
         "via_docker": via_docker,
         "path": path,
-        "version": ("via Docker" if via_docker else get_version(path, cfg.get("version_args", ["--version"])))
-        if path else None,
+        "version": version,
         "implemented": bool(cfg.get("implemented")),
         "license": cfg.get("license"),
         "install_hint": None if path else install_hint(cfg, env),

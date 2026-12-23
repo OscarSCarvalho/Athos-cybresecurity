@@ -2,6 +2,36 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.3.0] - 2026-12-23 — Fase 3: Web e APIs
+
+### Adicionado
+- **Aprovação explícita de uso único** para `dast` e `api_testing` (`explicit_approvals` no
+  arquivo de autorização): operação, URL, responsável e validade; o engine grava `used_at` e
+  recusa reutilizar. Alvo fora de localhost/rede privada exige `allow_external: true`;
+  `api_testing` não roda em produção. Operações explícitas nunca rodam por padrão.
+- `run_audit.py run --target-url`; o `plan` mostra as operações de aprovação explícita.
+- Verificação embutida de cabeçalhos HTTP (`scripts/http_check.py`): HSTS, CSP, clickjacking,
+  X-Content-Type-Options, Referrer-Policy, versão do servidor, X-Powered-By e flags de cookies
+  (sem gravar valores de cookies).
+- Adaptador **OWASP ZAP** passivo (Automation Framework: spider só com GET, sem enviar
+  formulários, análise passiva, sem scan ativo). No Windows chama o `.jar` direto.
+- Adaptador **Schemathesis** (OpenAPI): só GET/HEAD por padrão; escrita só com
+  `allow_write_methods: true`.
+- ZAP e verificação de cabeçalhos unificam a mesma falha (fingerprint por origem + verificação).
+- Laboratório local para testes (`tests/fixtures/lab_server.py`) e fixtures com saídas reais de
+  ZAP 2.17.1 e Schemathesis 4.36.5.
+- `check_tools`: ferramentas embutidas, pastas de instalação conhecidas (`search_paths`) e versão
+  pelo nome do arquivo (`version_file`).
+- Referência `references/owasp_api_top10.md`; relatório mostra a URL testada; SARIF aponta a URL
+  ou a operação da API.
+
+### Alterado
+- Limitações do relatório distinguem auditorias com e sem teste dinâmico.
+
+### Corrigido
+- SARIF falhava quando o alvo era um caminho relativo.
+- Schemathesis roda com cache desligado (não deixa `.schemathesis/` com dados das requisições na pasta atual).
+
 ## [0.2.0] - 2026-12-23 — Fase 2: Ferramentas e execução
 
 ### Adicionado

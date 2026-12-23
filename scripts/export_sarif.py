@@ -47,6 +47,12 @@ def _result(f: dict) -> dict:
             if end and end >= start:
                 location["region"]["endLine"] = end
         result["locations"] = [{"physicalLocation": location}]
+    elif f["location"].get("endpoint"):
+        endpoint = f["location"]["endpoint"]
+        if endpoint.startswith(("http://", "https://")):
+            result["locations"] = [{"physicalLocation": {"artifactLocation": {"uri": endpoint}}}]
+        else:   # ex.: "GET /api/items/{id}" (operação da API)
+            result["locations"] = [{"logicalLocations": [{"fullyQualifiedName": endpoint, "kind": "function"}]}]
     return result
 
 
@@ -85,7 +91,7 @@ def to_sarif(audit: dict) -> dict:
             driver["version"] = str(version)
         runs.append({
             "tool": {"driver": driver},
-            "originalUriBaseIds": {"%SRCROOT%": {"uri": Path(audit["target"]).as_uri() + "/"}},
+            "originalUriBaseIds": {"%SRCROOT%": {"uri": Path(audit["target"]).resolve().as_uri() + "/"}},
             "results": [_result(f) for f in findings],
             "properties": {"athos_audit_id": audit["audit_id"]},
         })

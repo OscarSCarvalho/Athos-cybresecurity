@@ -1,3 +1,5 @@
+import pytest
+
 from scripts import check_tools
 
 
@@ -41,3 +43,22 @@ def test_windows_procura_no_path_atualizado(monkeypatch):
     assert check_tools.find_binary("trivy") == "C:/novo/trivy.exe"
     monkeypatch.setattr(check_tools.platform, "system", lambda: "Linux")
     assert check_tools.find_binary("trivy") is None
+
+
+def test_ferramenta_embutida_sempre_instalada():
+    r = check_tools.check_tool("http-headers", {"builtin": True, "binary": "python", "license": "MIT"})
+    assert r["installed"] and r["path"] and r["version"]
+
+
+def test_pasta_de_instalacao_e_versao_pelo_nome_do_arquivo(tmp_path, monkeypatch):
+    """ZAP no Windows: zap.bat fora do PATH e versão lida do .jar (sem rodar o ZAP)."""
+    (tmp_path / "zap.bat").write_text("")
+    (tmp_path / "zap-2.17.1.jar").write_text("")
+    monkeypatch.setattr(check_tools, "_fresh_windows_path", lambda: None)
+    monkeypatch.setattr(check_tools, "get_version", lambda *a: pytest.fail("não deveria executar"))
+    monkeypatch.setenv("PATHEXT", ".BAT;.EXE")
+    cfg = {"binary": "zap.sh", "alt_binaries": ["zap.bat"], "version_file": "zap-*.jar",
+           "search_paths": {"windows": [str(tmp_path)], "linux": [str(tmp_path)]}}
+    env = {"is_windows": True, "is_wsl": False, "os": "Windows", "python": "3.13", "docker": False}
+    r = check_tools.check_tool("zap", cfg, env)
+    assert r["installed"] and r["version"] == "2.17.1"
