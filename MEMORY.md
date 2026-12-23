@@ -21,8 +21,8 @@ humana registrada.
 
 ## Onde paramos
 
-**Fase 5b (cloud real com Prowler) implementada em 2026-12-23, versão 0.6.0**, na branch
-`fase-5b-cloud` (commit local, **aguardando o Oscar autorizar o envio ao GitHub e o PR**).
+**Fase 5b (cloud real com Prowler) concluída em 2026-12-23, versão 0.6.0.** Merge do PR #10
+(branch `fase-5b-cloud`) na `main` feito pelo Oscar em 2026-12-23 (commit `9a1e7a7`).
 Primeiro scan real feito na conta AWS de laboratório (perfil `athos-prowler`, us-east-1, serviços
 iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só fora do git.
 
@@ -32,7 +32,7 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 - [x] Branch `fase-3-web-api` enviada e PR #4 com merge na `main`.
 - [x] Branch `fase-4-mobile` enviada e PR #6 com merge na `main`.
 - [x] Branch `fase-5a-iac` enviada e PR #8 com merge na `main`.
-- [ ] Branch `fase-5b-cloud`: enviar e abrir o PR (esperando o ok do Oscar).
+- [x] Branch `fase-5b-cloud` enviada e PR #10 com merge na `main`.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 
 ## Status por fase
@@ -44,7 +44,7 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | 3. Web e APIs | ✅ Concluída (2026-12-23, PR #4) | Aprovação explícita de uso único, cabeçalhos HTTP, ZAP passivo, Schemathesis |
 | 4. Mobile | ✅ Concluída (2026-12-23, PR #6) | Manifestos (embutida), MobSF estático sem rede, aprovação por arquivo, MASVS |
 | 5a. Infra como código | ✅ Concluída (2026-12-23, PR #8) | Trivy config, Checkov (Docker), Kubescape, docker-compose (embutida) |
-| 5b. Cloud real | ✅ Implementada (2026-12-23, PR pendente) | Prowler 5.55.0 (Docker), `cloud_audit` explícita por conta, conferência da conta antes do scan |
+| 5b. Cloud real | ✅ Concluída (2026-12-23, PR #10) | Prowler 5.55.0 (Docker), `cloud_audit` explícita por conta, conferência da conta antes do scan |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
 | 7. Inteligência e relatórios | ⬜ Não iniciada | Relatório executivo, correlação, reteste |
 | 8. Validação final | ⬜ Não iniciada | Laboratório vulnerável, critérios de aceite |
@@ -143,18 +143,17 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 
 ## Próximos passos
 
-1. Enviar a branch `fase-5b-cloud` e abrir o PR (esperando o ok do Oscar).
-2. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
+1. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
    CloudTrail e EC2 (o 1º scan só guardou as falhas, todas de IAM); títulos em português para as
    verificações mais comuns do Prowler; outras regiões/serviços.
-3. Análise de imagens Docker prontas (`trivy image`): definir a aprovação (nome da imagem local).
-4. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
-5. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
-6. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
+2. Análise de imagens Docker prontas (`trivy image`): definir a aprovação (nome da imagem local).
+3. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
+4. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
+5. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
    autenticados (ZAP/Schemathesis com login), testes de TLS (testssl.sh).
-7. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
+6. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
    um IPA real (o laboratório usa um IPA mínimo, sem binário Mach-O).
-8. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
+7. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
 
 ## Observações técnicas
 
@@ -287,3 +286,5 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Conferido: nenhuma chave AWS nos arquivos gerados; número da conta só em `reports/`; nenhum
   container sobrando; aprovação marcada como usada.
 - Final: 234 testes (233 passaram, 1 pulado: execução real do Semgrep).
+- PR #10 aberto e com merge na `main` pelo Oscar (commit `9a1e7a7`); testes na `main`: 233
+  passaram, 1 pulado. MEMORY.md atualizado via PR próprio (branch `memory-fase-5b-merge`).
