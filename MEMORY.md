@@ -19,14 +19,14 @@ humana registrada.
 
 ## Onde paramos
 
-**Fase 4 (Mobile) concluída em 2026-12-23, versão 0.4.0**, na branch `fase-4-mobile` (commit
-local; falta enviar e abrir o PR). Fase 3 já está na `main` (PR #4, commit `7b30134`).
+**Fase 4 (Mobile) concluída em 2026-12-23, versão 0.4.0.** Merge do PR #6 (branch
+`fase-4-mobile`) na `main` feito pelo Oscar em 2026-12-23 (commit `a3b915d`).
 
 - [x] Branch padrão trocada para `main`.
 - [ ] Oscar: revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
 - [x] Branch `fase-2-sca` enviada e PR #2 com merge na `main`.
 - [x] Branch `fase-3-web-api` enviada e PR #4 com merge na `main`.
-- [ ] Branch `fase-4-mobile`: enviar, abrir PR e Oscar fazer o merge.
+- [x] Branch `fase-4-mobile` enviada e PR #6 com merge na `main`.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 
 ## Status por fase
@@ -36,7 +36,7 @@ local; falta enviar e abrir o PR). Fase 3 já está na `main` (PR #4, commit `7b
 | 1. Fundação | ✅ Concluída (2026-12-20) | Skill inicial + Gitleaks e Semgrep ponta a ponta |
 | 2. Ferramentas e execução | ✅ Concluída (2026-12-23, PR #2) | SCA (OSV-Scanner/Trivy), instalador, Bandit, SARIF |
 | 3. Web e APIs | ✅ Concluída (2026-12-23, PR #4) | Aprovação explícita de uso único, cabeçalhos HTTP, ZAP passivo, Schemathesis |
-| 4. Mobile | ✅ Concluída (2026-12-23, branch `fase-4-mobile`) | Manifestos (embutida), MobSF estático sem rede, aprovação por arquivo, MASVS |
+| 4. Mobile | ✅ Concluída (2026-12-23, PR #6) | Manifestos (embutida), MobSF estático sem rede, aprovação por arquivo, MASVS |
 | 5. Infra e Cloud | ⏳ Próxima | Trivy, Checkov, Prowler, Kubescape |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
 | 7. Inteligência e relatórios | ⬜ Não iniciada | Relatório executivo, correlação, reteste |
@@ -113,16 +113,15 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 
 ## Próximos passos
 
-1. Enviar a branch `fase-4-mobile`, abrir o PR e o Oscar fazer o merge.
-2. **Fase 5 (Infra e Cloud):** Trivy (imagens/IaC), Checkov, Kubescape, Prowler (`cloud_audit`
+1. **Fase 5 (Infra e Cloud):** Trivy (imagens/IaC), Checkov, Kubescape, Prowler (`cloud_audit`
    explícita). O Docker já funciona.
-3. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
-4. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
-5. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
+2. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
+3. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
+4. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
    autenticados (ZAP/Schemathesis com login), testes de TLS (testssl.sh).
-6. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
+5. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
    um IPA real (o laboratório usa um IPA mínimo, sem binário Mach-O).
-7. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
+6. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
 
 ## Observações técnicas
 
@@ -202,3 +201,5 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
   com as do MobSF, segunda execução bloqueada (uso único), valor do segredo falso ausente de todos
   os arquivos gerados, nenhum container sobrando. IPA mínimo -> 4 achados de ATS.
 - Final: 192 testes (191 passaram, 1 pulado: execução real do Semgrep).
+- PR #6 aberto e com merge na `main` pelo Oscar (commit `a3b915d`); testes na `main`: 191
+  passaram, 1 pulado. MEMORY.md atualizado via PR próprio (branch `memory-fase-4-merge`).
