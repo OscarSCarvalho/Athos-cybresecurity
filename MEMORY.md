@@ -19,12 +19,12 @@ humana registrada.
 
 ## Onde paramos
 
-**Fase 2 (Ferramentas e execução) implementada em 2026-12-23, versão 0.2.0**, na branch
-`fase-2-sca` (PR para a `main` aguardando aprovação do Oscar).
+**Fase 2 (Ferramentas e execução) concluída em 2026-12-23, versão 0.2.0.** Merge do PR #2
+(branch `fase-2-sca`) na `main` feito pelo Oscar em 2026-12-23 (commit `ec14e28`).
 
 - [x] Branch padrão trocada para `main`.
 - [ ] Oscar: revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
-- [ ] Oscar: aprovar o envio da branch `fase-2-sca` e o PR para a `main`.
+- [x] Branch `fase-2-sca` enviada e PR #2 com merge na `main`.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 
 ## Status por fase
@@ -32,7 +32,7 @@ humana registrada.
 | Fase | Status | Entrega |
 | --- | --- | --- |
 | 1. Fundação | ✅ Concluída (2026-12-20) | Skill inicial + Gitleaks e Semgrep ponta a ponta |
-| 2. Ferramentas e execução | ✅ Implementada (2026-12-23), PR pendente | SCA (OSV-Scanner/Trivy), instalador, Bandit, SARIF |
+| 2. Ferramentas e execução | ✅ Concluída (2026-12-23, PR #2) | SCA (OSV-Scanner/Trivy), instalador, Bandit, SARIF |
 | 3. Web e APIs | ⏳ Próxima | ZAP, Schemathesis, cabeçalhos HTTP |
 | 4. Mobile | ⬜ Não iniciada | MobSF, JADX, Apktool, MASVS |
 | 5. Infra e Cloud | ⬜ Não iniciada | Trivy, Checkov, Prowler, Kubescape |
@@ -87,11 +87,10 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 
 ## Próximos passos
 
-1. Oscar aprovar o push da branch `fase-2-sca` e o PR para a `main`.
-2. **Fase 3 (Web e APIs):** OWASP ZAP (baseline passivo primeiro), Schemathesis e checagem de
+1. **Fase 3 (Web e APIs):** OWASP ZAP (baseline passivo primeiro), Schemathesis e checagem de
    cabeçalhos HTTP. Todas `explicit`: precisam de fluxo próprio de aprovação a cada execução.
-3. Teste completo contra o OWASP Juice Shop (adiado).
-4. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
+2. Teste completo contra o OWASP Juice Shop (adiado).
+3. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
 
 ## Observações técnicas
 
@@ -133,3 +132,5 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
   32 achados (2 Critical); Trivy repetiu 12 achados do OSV, unificados; segredo do app de
   teste ausente de todos os arquivos gerados.
 - Final: 98 testes (97 passaram, 1 pulado: execução real do Semgrep).
+- PR #2 aberto e com merge na `main` pelo Oscar (commit `ec14e28`); testes na `main`: 97
+  passaram, 1 pulado. MEMORY.md atualizado via PR próprio (branch `memory-fase-2-merge`).
