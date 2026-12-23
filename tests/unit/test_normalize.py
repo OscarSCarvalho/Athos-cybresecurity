@@ -58,7 +58,7 @@ def test_saida_vazia(vulnerable_app):
 
 def test_ferramenta_sem_adaptador(vulnerable_app):
     with pytest.raises(ValueError):
-        normalize("checkov", {}, vulnerable_app)
+        normalize("prowler", {}, vulnerable_app)
 
 
 def test_fingerprint_estavel_e_dedupe(vulnerable_app):

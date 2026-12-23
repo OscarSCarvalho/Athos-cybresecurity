@@ -9,6 +9,7 @@ Cada módulo é uma especialidade. Uma pasta só é criada quando o módulo é i
 | `dependency_security/` | Fase 2 | `osv_scanner_adapter.py`, `trivy_adapter.py` (partes comuns em `sca.py`) |
 | `web_security/` | Fase 3 | `http_headers_adapter.py` (embutida), `zap_adapter.py` (partes comuns em `web.py`) |
 | `api_security/` | Fase 3 | `schemathesis_adapter.py` |
+| `infrastructure_security/` | Fase 5a | `trivy_config_adapter.py`, `checkov_adapter.py`, `kubescape_adapter.py`, `compose_config_adapter.py` (embutida); catálogo de equivalências em `iac.py` |
 | `mobile_security/` | Fase 4 | `mobile_config_adapter.py` (embutida), `mobsf_adapter.py` (partes comuns em `mobile.py`) |
 
 ## Contrato de um adaptador
@@ -41,6 +42,10 @@ Adaptadores `TARGET_KIND = "file"` recebem em `build_command` o caminho absoluto
 em `normalize`, o caminho relativo ao projeto (vai para o campo `file` dos achados). Achados mobile
 usam fingerprint por (app, verificação): a verificação embutida de manifestos e o MobSF não
 duplicam a mesma falha do mesmo package name/bundle id.
+
+Achados de IaC usam fingerprint por (arquivo, recurso, verificação do catálogo `iac.CHECKS`):
+regras equivalentes de Trivy, Checkov e Kubescape viram um achado só. Para uma regra nova virar
+equivalente, acrescente o ID dela na verificação certa do catálogo.
 
 Achados de dependências usam um fingerprint que não depende da ferramenta (ecossistema,
 pacote, manifesto e ID da vulnerabilidade). Assim OSV-Scanner e Trivy não duplicam a mesma CVE.

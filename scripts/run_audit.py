@@ -44,12 +44,15 @@ from scripts.normalize_results import dedupe, get_adapter, sort_findings, summar
 
 BASE_LIMITATIONS = [
     "Auditoria automatizada e parcial: cobre apenas as operações listadas no escopo.",
-    "Nenhum teste de infraestrutura/containers ou de cloud foi executado nesta fase.",
+    "Nenhuma conta de cloud nem cluster Kubernetes em execução foi auditado (no máximo os arquivos do projeto).",
 ]
 NO_DYNAMIC = "Nenhum teste dinâmico (DAST/API) foi executado: só análise do código e das dependências."
 NO_MOBILE_PACKAGE = ("Nenhum pacote mobile (APK/IPA) foi analisado: no máximo a configuração do "
                      "código-fonte (manifestos) foi verificada.")
 MOBILE_TAGS = {"android", "ios"}
+NO_IAC = ("Os arquivos de infraestrutura do projeto (Docker, docker-compose, Terraform, Kubernetes) "
+          "não foram analisados (operação iac_scan).")
+INFRA_TAGS = {"docker", "docker_compose", "terraform", "kubernetes", "cloudformation", "helm"}
 # Limitações acrescentadas conforme as ferramentas que rodaram
 TOOL_LIMITATIONS = {
     "semgrep": "Semgrep CE tem cobertura limitada em fluxos entre arquivos e funções.",
@@ -57,8 +60,16 @@ TOOL_LIMITATIONS = {
     "gitleaks": "Gitleaks em modo 'dir' analisa apenas os arquivos atuais, não o histórico do git.",
     "osv-scanner": ("OSV-Scanner depende dos manifestos/lockfiles do projeto e do banco OSV.dev (internet); "
                     "sem lockfile, versões e dependências indiretas podem ficar de fora."),
-    "trivy": ("Trivy analisou só dependências (sem imagens de container nem IaC); sem lockfile, "
+    "trivy": ("Trivy analisou só dependências (sem imagens de container); sem lockfile, "
               "dependências indiretas podem ficar de fora."),
+    "trivy-config": ("Trivy config, Checkov e Kubescape analisam os arquivos como estão escritos: variáveis, "
+                     "módulos remotos e valores definidos só na hora do deploy podem mudar o resultado."),
+    "checkov": ("Checkov rodou sem rede e sem a plataforma paga: não informa severidade (regras fora do "
+                "catálogo do Athos ficaram Low) e não analisa docker-compose."),
+    "kubescape": ("Kubescape analisou só os manifestos do projeto, não um cluster rodando (RBAC, rede e "
+                  "nós reais não foram verificados)."),
+    "compose-config": ("A verificação de docker-compose olhou privilégios, rede, socket do Docker, portas de "
+                       "bancos, senhas escritas no arquivo e versões de imagem; não lê arquivos .env."),
     "zap": ("ZAP rodou só em modo passivo (spider + análise das respostas), sem ataques e sem login: "
             "páginas atrás de autenticação e falhas que exigem teste ativo não foram cobertas."),
     "http-headers": ("A verificação de cabeçalhos olhou só a URL aprovada; TLS (versões e cifras) "
@@ -306,6 +317,8 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         "summary": summarize(findings),
         "limitations": BASE_LIMITATIONS + ([] if url_ops else [NO_DYNAMIC])
         + ([NO_MOBILE_PACKAGE] if MOBILE_TAGS & set(stack["tags"]) and not file_ops else [])
+        + ([NO_IAC] if INFRA_TAGS & set(stack["tags"])
+           and not any(r["operation"] == "iac_scan" and r["status"] == "success" for r in tool_results) else [])
         + [TOOL_LIMITATIONS[r["tool"]] for r in tool_results
            if r["status"] == "success" and r["tool"] in TOOL_LIMITATIONS],
     }
