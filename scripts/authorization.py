@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import re
+import subprocess
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import yaml
 
-from scripts.common import load_config, load_yaml, utc_now
+from scripts.common import load_config, load_yaml, redact, utc_now
 
 
 class AuthorizationError(Exception):
@@ -110,6 +112,10 @@ def url_in_scope(requested: str, approved: str) -> bool:
     return same_origin and (r_path == a_path or r_path.startswith(a_path + "/"))
 
 
+TARGET_HINTS = {"url": "uma URL (--target-url)", "file": "um arquivo (--target-file)",
+                "cloud": "uma conta cloud (--cloud-profile)"}
+
+
 def _explicit_policy(operation: str, kind: str, policies: dict | None) -> None:
     ops = (policies or load_config("policies")).get("operations", {})
     if operation not in ops:
@@ -117,9 +123,9 @@ def _explicit_policy(operation: str, kind: str, policies: dict | None) -> None:
     level = ops[operation]["approval"]
     if level != "explicit":
         raise AuthorizationError(f"'{operation}' exige aprovação '{level}', que este engine não executa.")
-    if ops[operation].get("target", "url") != kind:
-        alvo = "um arquivo (--target-file)" if kind == "url" else "uma URL (--target-url)"
-        raise AuthorizationError(f"'{operation}' tem como alvo {alvo}.")
+    expected = ops[operation].get("target", "url")
+    if expected != kind:
+        raise AuthorizationError(f"'{operation}' tem como alvo {TARGET_HINTS.get(expected, expected)}.")
 
 
 def _first_valid(operation: str, entries: list[dict], today: date | None, extra) -> dict:
@@ -229,6 +235,84 @@ def check_explicit_file(operation: str, target: Path, target_file: str | Path | 
         return None
 
     return _first_valid(operation, in_scope, today, extra)
+
+
+# --------------------------------------------------------------------------- #
+# Aprovação explícita com alvo CONTA CLOUD (Prowler): perfil + número da conta, uso único.
+# --------------------------------------------------------------------------- #
+CLOUD_PROVIDERS = {"aws"}
+ACCOUNT_RE = re.compile(r"^\d{12}$")
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")     # região/serviço: nunca uma opção (ex.: --fixer)
+PROFILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+AWS_CLI_DIRS = ["%LOCALAPPDATA%/Programs/Amazon/AWSCLIV2", "%ProgramFiles%/Amazon/AWSCLIV2"]
+
+
+def aws_account_id(profile: str, timeout: int = 60) -> str:
+    """Conta para a qual o perfil aponta, pela AWS CLI (sts get-caller-identity, só leitura).
+    Só o número da conta é pedido (--query Account); as credenciais nunca são lidas pelo Athos."""
+    from scripts.check_tools import find_binary, tool_env
+
+    env = tool_env()
+    aws = find_binary("aws", AWS_CLI_DIRS)
+    if not aws:
+        raise AuthorizationError("AWS CLI não encontrada: ela confirma a conta antes do scan "
+                                 "(winget install --id Amazon.AWSCLI -e).")
+    try:
+        proc = subprocess.run([aws, "sts", "get-caller-identity", "--profile", profile, "--query", "Account",
+                               "--output", "text"], capture_output=True, text=True, timeout=timeout,
+                              check=False, env=env)
+    except subprocess.TimeoutExpired:
+        raise AuthorizationError(f"A AWS não respondeu em {timeout}s ao confirmar a conta.") from None
+    if proc.returncode != 0:
+        raise AuthorizationError(f"Não foi possível confirmar a conta do perfil '{profile}': "
+                                 f"{redact(proc.stderr.strip())[-300:]}")
+    return proc.stdout.strip()
+
+
+def check_explicit_cloud(operation: str, target: Path, cloud_profile: str | None, auth: dict | None,
+                         policies: dict | None = None, today: date | None = None,
+                         account_of=aws_account_id) -> dict:
+    """Valida a aprovação explícita de `operation` para a conta cloud do perfil `cloud_profile`.
+
+    Regras: a operação precisa de nível "explicit" com alvo cloud; o projeto precisa da autorização
+    inicial; a entrada em `explicit_approvals` precisa ter o mesmo `profile`, `provider: aws`, o
+    número da conta (`account_id`), as regiões (`regions`) e os serviços (`services`) aprovados,
+    responsável, validade e ainda não ter sido usada. Por último, o perfil precisa apontar AGORA
+    para a conta aprovada (`account_of`): se for outra conta, nada roda.
+    """
+    _explicit_policy(operation, "cloud", policies)
+    _check_project(target, auth, today)
+    if not cloud_profile:
+        raise AuthorizationError(f"'{operation}' precisa do perfil da conta (--cloud-profile).")
+    if not PROFILE_RE.match(cloud_profile):
+        raise AuthorizationError(f"Nome de perfil inválido: {cloud_profile!r}")
+
+    entries = [a for a in auth.get("explicit_approvals") or [] if a.get("operation") == operation]
+    if not entries:
+        raise AuthorizationError(f"Sem aprovação explícita para '{operation}' (explicit_approvals).")
+    in_scope = [a for a in entries if str(a.get("profile") or "") == cloud_profile]
+    if not in_scope:
+        raise AuthorizationError(f"Perfil '{cloud_profile}' fora das aprovações de '{operation}'.")
+
+    def extra(entry: dict) -> str | None:
+        if str(entry.get("provider") or "") not in CLOUD_PROVIDERS:
+            return f"provedor não suportado (provider: {', '.join(sorted(CLOUD_PROVIDERS))})"
+        if not ACCOUNT_RE.match(str(entry.get("account_id") or "")):
+            return "aprovação sem o número da conta (account_id, 12 dígitos)"
+        for key in ("regions", "services"):
+            values = entry.get(key)
+            if not isinstance(values, list) or not values:
+                return f"aprovação sem a lista de {key}"
+            if not all(NAME_RE.match(str(v)) for v in values):
+                return f"valor inválido em {key}"
+        return None
+
+    entry = _first_valid(operation, in_scope, today, extra)
+    current = account_of(cloud_profile)
+    if current != str(entry["account_id"]):
+        raise AuthorizationError(f"O perfil '{cloud_profile}' aponta para outra conta, não para a aprovada "
+                                 f"({entry['account_id']}). Auditoria parada.")
+    return entry
 
 
 def mark_explicit_used(entry: dict, auth: dict, auth_path: Path | None = None) -> None:

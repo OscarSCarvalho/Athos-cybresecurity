@@ -12,7 +12,8 @@ environment: local        # local | laboratorio | producao
 operations: []            # ex.: [sast, secrets_scan, dependency_scan]
 notes: ""
 
-# Aprovações EXPLÍCITAS (dast, api_testing, mobile_reversing): uma entrada por execução aprovada no chat.
+# Aprovações EXPLÍCITAS (dast, api_testing, mobile_reversing, cloud_audit): uma entrada por execução
+# aprovada no chat.
 # Cada entrada vale UMA vez: o engine grava used_at ao usar (e reescreve este arquivo).
 # Alvo fora de localhost/rede privada exige allow_external: true. api_testing não roda em producao.
 explicit_approvals: []
@@ -36,3 +37,13 @@ explicit_approvals: []
 #     approved_by: "Nome de quem aprovou"
 #     approved_at: "2026-12-23"
 #     expires_at: "2026-12-23"
+#   - operation: cloud_audit              # Prowler (Docker), somente leitura, sem --fixer
+#     provider: aws
+#     profile: "athos-prowler"            # perfil da AWS CLI, passado pelo nome (--cloud-profile)
+#     account_id: "123456789012"          # conferida antes do scan (sts); outra conta = parado
+#     regions: [us-east-1]
+#     services: [iam, s3, cloudtrail, ec2]
+#     approved_by: "Nome de quem aprovou"
+#     approved_at: "2026-12-23"
+#     expires_at: "2026-12-23"
+# Guarde a autorização de uma conta real fora do git (ex.: reports/authorizations/), não aqui.

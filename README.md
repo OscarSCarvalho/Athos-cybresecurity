@@ -33,6 +33,8 @@ aprovação explícita (uso único)  ->  run --operations dast,api_testing --tar
                                      cabeçalhos HTTP, ZAP passivo, Schemathesis
                                  ->  run --operations mobile_reversing --target-file app.apk
                                      MobSF (Docker, sem rede, só análise estática)
+                                 ->  run --operations cloud_audit --cloud-profile PERFIL
+                                     Prowler (Docker, conta AWS somente leitura)
 ```
 
 ## Instalação
@@ -116,6 +118,14 @@ python scripts/run_audit.py run /caminho/do/projeto --authorization reports/auth
 #    explicit_approvals leva target_file + sha256
 python scripts/run_audit.py run /caminho/do/projeto --authorization reports/authorizations/projeto.yaml \
   --operations mobile_reversing --target-file release/app-release.apk
+```
+
+```bash
+# 6. (Opcional) Auditoria de uma conta AWS (somente leitura): a entrada em explicit_approvals leva
+#    provider, profile, account_id, regions e services. Antes do scan o engine confere, com
+#    "aws sts get-caller-identity", que o perfil aponta para a conta aprovada; se não, para.
+python scripts/run_audit.py run reports/laboratorio-aws --authorization reports/authorizations/laboratorio-aws.yaml \
+  --operations cloud_audit --cloud-profile athos-prowler
 ```
 
 Cada aprovação explícita vale **uma execução**: o engine grava `used_at` no arquivo e recusa
@@ -207,14 +217,17 @@ Terraform (AWS) e Kubernetes propositalmente inseguros, que só são lidos (nada
   código apontam classes decompiladas, e apps ofuscados podem ter decompilação incompleta.
 - IaC: as ferramentas leem os arquivos como estão escritos (variáveis e módulos remotos do
   Terraform, valores do Helm e políticas do cluster podem mudar a realidade). O Checkov gratuito
-  não informa severidade (regras fora do catálogo do Athos ficam Low). Nenhuma conta de cloud nem
-  cluster rodando é auditado nesta versão (Prowler fica para a Fase 5b). Imagens Docker prontas
-  ainda não são analisadas.
+  não informa severidade (regras fora do catálogo do Athos ficam Low). Nenhum cluster rodando é
+  auditado nesta versão. Imagens Docker prontas ainda não são analisadas.
+- Cloud: só AWS, pelo Prowler (CLI gratuita, via Docker), com permissões de leitura
+  (SecurityAudit + ViewOnlyAccess) e só nas regiões e serviços aprovados. O Prowler lê
+  configurações; não vê dados dentro dos serviços nem corrige nada (`--fixer` nunca é usado). Os
+  títulos e recomendações vêm do Prowler, em inglês.
 
 ## Roadmap
 
 1. Fundação · 2. Ferramentas e execução · 3. Web e APIs · 4. Mobile · 5. Infraestrutura e Cloud
-(**5a nesta versão**: IaC; 5b: cloud real com Prowler) · 6. Produção e Runtime · 7. Inteligência e relatórios ·
+(5a: IaC; **5b nesta versão**: conta AWS real com Prowler) · 6. Produção e Runtime · 7. Inteligência e relatórios ·
 8. Validação final.
 
 ## Licença

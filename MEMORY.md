@@ -21,9 +21,10 @@ humana registrada.
 
 ## Onde paramos
 
-**Fase 5a (Infraestrutura como código) concluída em 2026-12-23, versão 0.5.0.** Merge do PR #8
-(branch `fase-5a-iac`) na `main` feito pelo Oscar em 2026-12-23 (commit `6917fa3`).
-A Fase 5 foi dividida pelo Oscar: 5a = IaC (feita), 5b = cloud real com Prowler (depois).
+**Fase 5b (cloud real com Prowler) implementada em 2026-12-23, versão 0.6.0**, na branch
+`fase-5b-cloud` (commit local, **aguardando o Oscar autorizar o envio ao GitHub e o PR**).
+Primeiro scan real feito na conta AWS de laboratório (perfil `athos-prowler`, us-east-1, serviços
+iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só fora do git.
 
 - [x] Branch padrão trocada para `main`.
 - [ ] Oscar: revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
@@ -31,6 +32,7 @@ A Fase 5 foi dividida pelo Oscar: 5a = IaC (feita), 5b = cloud real com Prowler 
 - [x] Branch `fase-3-web-api` enviada e PR #4 com merge na `main`.
 - [x] Branch `fase-4-mobile` enviada e PR #6 com merge na `main`.
 - [x] Branch `fase-5a-iac` enviada e PR #8 com merge na `main`.
+- [ ] Branch `fase-5b-cloud`: enviar e abrir o PR (esperando o ok do Oscar).
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 
 ## Status por fase
@@ -42,12 +44,12 @@ A Fase 5 foi dividida pelo Oscar: 5a = IaC (feita), 5b = cloud real com Prowler 
 | 3. Web e APIs | ✅ Concluída (2026-12-23, PR #4) | Aprovação explícita de uso único, cabeçalhos HTTP, ZAP passivo, Schemathesis |
 | 4. Mobile | ✅ Concluída (2026-12-23, PR #6) | Manifestos (embutida), MobSF estático sem rede, aprovação por arquivo, MASVS |
 | 5a. Infra como código | ✅ Concluída (2026-12-23, PR #8) | Trivy config, Checkov (Docker), Kubescape, docker-compose (embutida) |
-| 5b. Cloud real | ⏳ Próxima (quando houver conta de teste) | Prowler (`cloud_audit` explícita) |
+| 5b. Cloud real | ✅ Implementada (2026-12-23, PR pendente) | Prowler 5.55.0 (Docker), `cloud_audit` explícita por conta, conferência da conta antes do scan |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
 | 7. Inteligência e relatórios | ⬜ Não iniciada | Relatório executivo, correlação, reteste |
 | 8. Validação final | ⬜ Não iniciada | Laboratório vulnerável, critérios de aceite |
 
-## O que existe hoje (Fases 1 a 5a)
+## O que existe hoje (Fases 1 a 5b)
 
 | Item | Onde |
 | --- | --- |
@@ -57,8 +59,9 @@ A Fase 5 foi dividida pelo Oscar: 5a = IaC (feita), 5b = cloud real com Prowler 
 | Inventário tecnológico | `scripts/detect_stack.py` |
 | Verificação de ferramentas | `scripts/check_tools.py` |
 | Instalação guiada | `scripts/install_tools.py` (plano por padrão; `--tools X --yes` instala) |
-| Orquestração (`plan` e `run`) | `scripts/run_audit.py` (`--operations dast,api_testing --target-url URL` para testes dinâmicos; `--operations mobile_reversing --target-file app.apk` para o MobSF) |
-| Aprovação explícita de uso único | `scripts/authorization.py` (`check_explicit` p/ URL, `check_explicit_file` p/ arquivo + SHA-256, `mark_explicit_used`) + `explicit_approvals` no arquivo do projeto |
+| Orquestração (`plan` e `run`) | `scripts/run_audit.py` (`--operations dast,api_testing --target-url URL` para testes dinâmicos; `--operations mobile_reversing --target-file app.apk` para o MobSF; `--operations cloud_audit --cloud-profile PERFIL` para o Prowler) |
+| Aprovação explícita de uso único | `scripts/authorization.py` (`check_explicit` p/ URL, `check_explicit_file` p/ arquivo + SHA-256, `check_explicit_cloud` p/ conta cloud + conferência `aws_account_id`, `mark_explicit_used`) + `explicit_approvals` no arquivo do projeto |
+| Prowler em Docker (conta AWS, só leitura) | `scripts/prowler_scan.py` (`~/.aws` montada só leitura, perfil pelo nome, sem `--fixer`) |
 | Verificação de manifestos mobile (embutida) | `scripts/mobile_check.py` (AndroidManifest, Network Security Config, build.gradle, Info.plist) |
 | MobSF em Docker sem rede | `scripts/mobsf_scan.py` (`--network none`, API chamada por dentro do container) |
 | Checkov em Docker sem rede | `scripts/checkov_scan.py` (projeto montado só leitura, sem scanner de segredos) |
@@ -66,12 +69,12 @@ A Fase 5 foi dividida pelo Oscar: 5a = IaC (feita), 5b = cloud real com Prowler 
 | Catálogo de equivalências de IaC | `modules/infrastructure_security/iac.py` (43 verificações; Checkov/Trivy/Kubescape) |
 | Verificação de cabeçalhos HTTP (embutida) | `scripts/http_check.py` |
 | Normalização e relatório | `scripts/normalize_results.py`, `scripts/generate_report.py`, `scripts/export_sarif.py`, `templates/technical_report.md` |
-| Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py`, `modules/web_security/http_headers_adapter.py` e `zap_adapter.py`, `modules/api_security/schemathesis_adapter.py`, `modules/mobile_security/mobile_config_adapter.py` e `mobsf_adapter.py`, `modules/infrastructure_security/trivy_config_adapter.py`, `checkov_adapter.py`, `kubescape_adapter.py` e `compose_config_adapter.py` |
+| Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py`, `modules/web_security/http_headers_adapter.py` e `zap_adapter.py`, `modules/api_security/schemathesis_adapter.py`, `modules/mobile_security/mobile_config_adapter.py` e `mobsf_adapter.py`, `modules/infrastructure_security/trivy_config_adapter.py`, `checkov_adapter.py`, `kubescape_adapter.py` e `compose_config_adapter.py`, `modules/cloud_security/prowler_adapter.py` |
 | Referências | `references/owasp_top10.md`, `owasp_api_top10.md`, `owasp_masvs.md`, `cwe_catalog.md`, `cvss_guide.md` |
 | Laboratório local para testes web | `tests/fixtures/lab_server.py` (127.0.0.1, porta livre) |
 | Laboratório de IaC | `tests/fixtures/projects/vulnerable_infra` (Dockerfile, compose, Terraform AWS, Kubernetes) |
 | Laboratório mobile | `tests/fixtures/projects/vulnerable_android_app`, `vulnerable_ios_app` e `tests/fixtures/build_lab_apk.py` (compila o APK com o SDK local, sem Gradle) |
-| Testes (211) | `tests/` — rodar com `python -m pytest` |
+| Testes (234) | `tests/` — rodar com `python -m pytest` |
 
 Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário → autorização gravada em
 `reports/authorizations/<projeto>.yaml` → `run_audit.py run <pasta> --authorization ...` →
@@ -128,19 +131,30 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-23 | Verificação embutida de docker-compose | Checkov e Trivy não analisam compose (banco exposto, privileged, senha no arquivo) |
 | 2026-12-23 | Kubernetes: fingerprint por arquivo (não por workload) | As ferramentas nomeiam o recurso de jeitos diferentes; vários workloads no mesmo arquivo juntam a mesma falha |
 | 2026-12-23 | Análise de imagens Docker prontas (trivy image) fica para depois | Precisa decidir como aprovar qual imagem analisar |
+| 2026-12-23 | Fase 5b só AWS; conta de laboratório vazia, usuário IAM só com SecurityAudit + ViewOnlyAccess | Somente leitura garantido pela própria AWS |
+| 2026-12-23 | Prowler pela imagem Docker oficial (`prowlercloud/prowler:5.55.0`), não pelo pip | No Windows o pip falha: arquivos do Prowler e do msgraph passam do limite de 260 caracteres; ligar caminhos longos exigiria administrador |
+| 2026-12-23 | `cloud_audit` com alvo `cloud`: aprovação com provider, profile, account_id, regions e services, uso único | "Aprovação a cada execução" e escopo pequeno e explícito |
+| 2026-12-23 | Antes do scan o engine confere a conta do perfil (`aws sts get-caller-identity --query Account`); outra conta = parado, aprovação não é gasta | Pedido do Oscar: se for outra conta, pare |
+| 2026-12-23 | Credenciais: o Athos nunca lê `~/.aws/credentials`; a pasta `~/.aws` vai ao container só leitura e o perfil é passado pelo nome | Nenhuma chave em logs, relatórios, testes ou commits |
+| 2026-12-23 | Número da conta só em `reports/` (fora do git); fixtures usam `123456789012` | Pedido do Oscar |
+| 2026-12-23 | Regiões e serviços validados (só letras minúsculas, números e hífen) | Um valor da aprovação nunca vira opção do Prowler (ex.: `--fixer`) |
+| 2026-12-23 | Título do achado de cloud = mensagem do Prowler (o problema), não o título da verificação (o estado desejado) | O título do Prowler soava como o contrário do problema |
+| 2026-12-23 | Saída bruta do Prowler guarda contagem PASS/FAIL/MANUAL total e por serviço, IDs que passaram e só as falhas (sem `resources[].data`) | A configuração completa dos recursos pode ter dados sensíveis |
 
 ## Próximos passos
 
-1. **Fase 5b (cloud real):** Prowler (`cloud_audit` explícita, credenciais só leitura, nunca gravadas).
-   Precisa de uma conta de teste (AWS/Azure/GCP) — perguntar ao Oscar. Alternativa: Fase 6/7 antes.
-2. Análise de imagens Docker prontas (`trivy image`): definir a aprovação (nome da imagem local).
-3. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
-4. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
-5. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
+1. Enviar a branch `fase-5b-cloud` e abrir o PR (esperando o ok do Oscar).
+2. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
+   CloudTrail e EC2 (o 1º scan só guardou as falhas, todas de IAM); títulos em português para as
+   verificações mais comuns do Prowler; outras regiões/serviços.
+3. Análise de imagens Docker prontas (`trivy image`): definir a aprovação (nome da imagem local).
+4. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
+5. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
+6. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
    autenticados (ZAP/Schemathesis com login), testes de TLS (testssl.sh).
-6. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
+7. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
    um IPA real (o laboratório usa um IPA mínimo, sem binário Mach-O).
-7. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
+8. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
 
 ## Observações técnicas
 
@@ -170,6 +184,14 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
   vem em `resources[].source` relativo à raiz do repositório git (ou da pasta analisada).
 - Trivy config: `CauseMetadata.Code` copia as linhas do arquivo; recursos Kubernetes não têm nome
   em `CauseMetadata.Resource` (só Terraform/CloudFormation).
+- AWS CLI 2.44.7 em `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2` (fora do PATH do processo; achada pelo
+  PATH do registro). Perfil `athos-prowler`, região padrão us-east-1, configurado pelo Oscar.
+- Prowler 5.55.0 (imagem `prowlercloud/prowler:5.55.0`, ~780 MB, Apache-2.0; usuário 1000, entrypoint
+  `prowler`). Rótulo `athos=prowler` nos containers. Saída `prowler.ocsf.json` (lista OCSF, um item por
+  verificação e recurso). `--ignore-exit-code-3` evita o código 3 (= há falhas). O scan de
+  laboratório (us-east-1; iam, s3, cloudtrail, ec2) levou ~77 s: 31 PASS, 21 FAIL, 1 MANUAL.
+  A conta nova já vem com roles da AWS (ex.: `AccountFullAccessRole`, `AWSServiceRoleFor...`) que
+  aparecem nos achados de IAM.
 - No Git Bash, `docker run -v X:/src` precisa de `MSYS_NO_PATHCONV=1` (o Bash converte `/src`); pelo
   Python (subprocess) não há esse problema.
 - OSV-Scanner: sai com 1 quando acha vulnerabilidades e com 128 (sem arquivo de saída) quando
@@ -249,3 +271,19 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Final: 211 testes (210 passaram, 1 pulado: execução real do Semgrep).
 - PR #8 aberto e com merge na `main` pelo Oscar (commit `6917fa3`); testes na `main`: 210
   passaram, 1 pulado. MEMORY.md atualizado via PR próprio (branch `memory-fase-5a-merge`).
+- Oscar criou a conta AWS de laboratório (Free plan) e o usuário IAM `athos-prowler` (SecurityAudit +
+  ViewOnlyAccess) e configurou o perfil sozinho; AWS CLI 2.44.7 instalada via winget.
+- Fase 5b aprovada pelo Oscar ("pode instalar e rodar o primeiro scan"). O pip do Prowler falhou
+  no Windows (caminhos > 260 caracteres); trocado pela imagem Docker oficial, mesma versão.
+- Branch `fase-5b-cloud`: adaptador Prowler, `scripts/prowler_scan.py`, aprovação explícita com
+  alvo `cloud` (`check_explicit_cloud`), conferência da conta antes do scan, `--cloud-profile`,
+  linha "Conta cloud auditada" no relatório, limitações de cloud por escopo.
+- 1ª tentativa bloqueada pelo próprio engine (AWS CLI fora do PATH do processo) antes de qualquer
+  execução, sem gastar a aprovação; corrigido com `find_binary`.
+- Scan real (~77 s): 21 achados de IAM (1 Critical, 4 High, 11 Medium, 5 Low): AdministratorAccess
+  anexada, usuário sem MFA e com chave de longa duração, política de senha fraca, gerenciamento
+  centralizado de root desligado, role `AccountFullAccessRole` sem proteção "confused deputy",
+  permissões de Bedrock/SageMaker nunca usadas. Nenhuma falha em S3, CloudTrail e EC2.
+- Conferido: nenhuma chave AWS nos arquivos gerados; número da conta só em `reports/`; nenhum
+  container sobrando; aprovação marcada como usada.
+- Final: 234 testes (233 passaram, 1 pulado: execução real do Semgrep).

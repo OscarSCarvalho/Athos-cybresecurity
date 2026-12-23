@@ -2,6 +2,29 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.6.0] - 2026-12-23 — Fase 5b: Cloud real (AWS) com Prowler
+
+### Adicionado
+- Operação `cloud_audit` (aprovação explícita de uso único) com o **Prowler** 5.55.0 pela imagem
+  Docker oficial (`scripts/prowler_scan.py`): pasta `~/.aws` montada só leitura, perfil passado pelo
+  nome, só as regiões e os serviços aprovados, container apagado no fim. Nunca usa `--fixer`,
+  `--push-to-cloud` nem a plataforma paga (Prowler Cloud/App).
+- **Aprovação explícita com alvo conta cloud** (`check_explicit_cloud`): entrada em
+  `explicit_approvals` com `provider: aws`, `profile`, `account_id`, `regions` e `services`. Antes
+  do scan o engine confere, com `aws sts get-caller-identity --query Account`, que o perfil aponta
+  para a conta aprovada; se for outra, para (a aprovação não é gasta). `run_audit.py run --cloud-profile`.
+  `policies.yaml` ganha `target: cloud`.
+- Adaptador `modules/cloud_security/prowler_adapter.py` (saída OCSF): só FAIL vira achado, com a
+  mensagem do Prowler como título e o ARN em `location.endpoint`. Saída bruta limpa: contagem
+  PASS/FAIL/MANUAL total e por serviço, IDs que passaram e só as falhas (sem a configuração dos recursos).
+- Relatório: linha "Conta cloud auditada" e limitações com as regiões e serviços verificados.
+- Fixture com a saída real da conta de laboratório (número da conta trocado por `123456789012`).
+
+### Alterado
+- A limitação "nenhuma conta de cloud auditada" só aparece quando o `cloud_audit` não rodou.
+- `config/tools.yaml`: Prowler via Docker (`implemented: true`); no Windows o `pip install prowler`
+  falha por nomes de arquivo acima de 260 caracteres.
+
 ## [0.5.0] - 2026-12-23 — Fase 5a: Infraestrutura como código
 
 ### Adicionado

@@ -1,7 +1,7 @@
 # Configurações gerais do Athos Cybersecurity Engine
 engine:
   name: Athos Cybersecurity Engine
-  version: 0.5.0
+  version: 0.6.0
   mode: guided            # único modo suportado: aprovação humana nos pontos críticos
 
 paths:

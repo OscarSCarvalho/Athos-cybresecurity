@@ -6,6 +6,7 @@
 | Projeto | `$target` |
 | URL testada (DAST/API) | $target_url |
 | Pacote mobile analisado | $target_file |
+| Conta cloud auditada | $cloud |
 | Data | $created_at |
 | Aprovado por | $approved_by ($approved_at) |
 | Ambiente | $environment |

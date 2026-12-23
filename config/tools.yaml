@@ -296,12 +296,22 @@ tools:
   prowler:
     category: cloud_security
     operation: cloud_audit
-    binary: prowler
+    module: modules.cloud_security.prowler_adapter
+    binary: docker
+    via_docker: true          # imagem oficial; o pip no Windows esbarra no limite de 260 caracteres
+    docker_image: "prowlercloud/prowler:5.55.0"
     version_args: [--version]
     license: Apache-2.0
-    implemented: false
+    implemented: true
     triggers: [aws, terraform]
     install:
-      windows: "pip install prowler"
-      linux: "pip install prowler"
+      windows: "Docker Desktop + docker pull prowlercloud/prowler:5.55.0 (~780 MB)"
+      linux: "Docker + docker pull prowlercloud/prowler:5.55.0 (ou pip install prowler)"
+      docker: "docker pull prowlercloud/prowler:5.55.0"
+    install_cmd:
+      windows: [docker, pull, "prowlercloud/prowler:5.55.0"]
+      linux: [docker, pull, "prowlercloud/prowler:5.55.0"]
+    notes: >-
+      Só a parte gratuita (CLI): sem Prowler Cloud/App, sem --push-to-cloud e sem --fixer.
+      Somente leitura (SecurityAudit + ViewOnlyAccess), com aprovação explícita de uso único da conta.
     last_validated: "2026-12-20"

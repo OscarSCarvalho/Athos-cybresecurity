@@ -2,7 +2,8 @@
 #   automatic       -> executa sem pedir (apenas leitura de metadados)
 #   initial         -> exige authorization.yaml válido cobrindo a operação
 #   explicit        -> exige aprovação explícita do alvo e dos testes, a cada execução
-#                      (target: url = alvo é uma URL; target: file = alvo é um arquivo do projeto)
+#                      (target: url = alvo é uma URL; target: file = alvo é um arquivo do projeto;
+#                       target: cloud = alvo é uma conta cloud, pelo perfil e número da conta)
 #   specific        -> exige aprovação específica + ambiente controlado (laboratório)
 #   never_automatic -> nunca é feito pelo engine; só recomendado ao usuário
 operations:
@@ -13,7 +14,7 @@ operations:
   secrets_scan:        {approval: initial,         description: Detecção de segredos sem revelar valores (Gitleaks)}
   dependency_scan:     {approval: initial,         description: Análise de dependências (SCA)}
   iac_scan:            {approval: initial,         description: Docker/compose/Terraform/Kubernetes em modo leitura}
-  cloud_audit:         {approval: explicit,        description: Auditoria de contas cloud reais (somente leitura)}
+  cloud_audit:         {approval: explicit,        target: cloud, description: Auditoria de contas cloud reais (somente leitura)}
   api_testing:         {approval: explicit,        target: url,  description: Testes de APIs}
   dast:                {approval: explicit,        target: url,  description: DAST em aplicações Web}
   mobile_reversing:    {approval: explicit,        target: file, description: Análise estática de APK/IPA (MobSF)}

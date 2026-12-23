@@ -63,6 +63,13 @@ tool_mapping:
     Medium: Medium
     Low: Low
     default: Medium
+  prowler:                # severidade do Prowler (saída OCSF)
+    critical: Critical
+    high: High
+    medium: Medium
+    low: Low
+    informational: Informational
+    default: Medium
   mobsf:                  # severidade do MobSF ("secure", "good" e "suppressed" não viram achado)
     high: High
     warning: Medium

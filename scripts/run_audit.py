@@ -11,10 +11,11 @@ Uso:
                                      [--authorization caminho.yaml] [--output-dir reports]
                                      [--target-url http://127.0.0.1:8080]
                                      [--target-file app/release.apk]
+                                     [--cloud-profile athos-prowler]
 
 Operações de aprovação "explicit" nunca rodam por padrão: só quando pedidas em --operations, com o
-alvo (--target-url para dast/api_testing; --target-file para mobile_reversing) e uma aprovação de
-uso único em explicit_approvals.
+alvo (--target-url para dast/api_testing; --target-file para mobile_reversing; --cloud-profile para
+cloud_audit) e uma aprovação de uso único em explicit_approvals.
 """
 from __future__ import annotations
 
@@ -31,8 +32,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.authorization import (AuthorizationError, check_explicit, check_explicit_file,  # noqa: E402
-                                   check_operation, file_sha256, load_authorization, mark_explicit_used,
+from scripts.authorization import (AuthorizationError, check_explicit, check_explicit_cloud,  # noqa: E402
+                                   check_explicit_file, check_operation, file_sha256, load_authorization, mark_explicit_used,
                                    resolve_target_file, url_in_scope)
 from scripts.check_tools import check_tool, environment_info, tool_env  # noqa: E402
 from scripts.common import (ENGINE_ROOT, AuditLogger, load_config, redact, relative_to,  # noqa: E402
@@ -44,8 +45,10 @@ from scripts.normalize_results import dedupe, get_adapter, sort_findings, summar
 
 BASE_LIMITATIONS = [
     "Auditoria automatizada e parcial: cobre apenas as operações listadas no escopo.",
-    "Nenhuma conta de cloud nem cluster Kubernetes em execução foi auditado (no máximo os arquivos do projeto).",
 ]
+NO_CLOUD = ("Nenhuma conta de cloud nem cluster Kubernetes em execução foi auditado (no máximo os arquivos "
+            "do projeto).")
+NO_CLUSTER = "Nenhum cluster Kubernetes em execução foi auditado."
 NO_DYNAMIC = "Nenhum teste dinâmico (DAST/API) foi executado: só análise do código e das dependências."
 NO_MOBILE_PACKAGE = ("Nenhum pacote mobile (APK/IPA) foi analisado: no máximo a configuração do "
                      "código-fonte (manifestos) foi verificada.")
@@ -78,6 +81,9 @@ TOOL_LIMITATIONS = {
                      "GET/HEAD: operações de escrita não foram exercitadas."),
     "mobile-config": ("A verificação de manifestos leu AndroidManifest.xml, Network Security Config, "
                       "build.gradle e Info.plist do código-fonte, não o manifesto final mesclado pelo build."),
+    "prowler": ("Prowler só leu configurações (permissões SecurityAudit e ViewOnlyAccess), sem corrigir "
+                "nada e sem testar ataques; ele não vê dados dentro dos serviços, recursos de outras contas "
+                "nem o que acontece dentro de servidores e containers."),
     "mobsf": ("MobSF fez só análise estática do pacote, sem rede e sem executar o app (sem análise "
               "dinâmica nem Frida): falhas de tempo de execução não foram cobertas e a decompilação de "
               "apps ofuscados pode ser incompleta."),
@@ -182,14 +188,29 @@ def _resolve_openapi(approval: dict, stack: dict, target: Path, target_url: str)
     return str(path)
 
 
+def _cloud_scope(entry: dict) -> dict:
+    return {"provider": str(entry.get("provider")), "profile": str(entry.get("profile")),
+            "account_id": str(entry.get("account_id")), "regions": list(entry.get("regions") or []),
+            "services": list(entry.get("services") or [])}
+
+
+def _cloud_limitation(cloud: dict) -> str:
+    return (f"Na conta cloud, só as regiões {', '.join(cloud['regions'])} e os serviços "
+            f"{', '.join(cloud['services'])} foram verificados (o IAM é global); outras regiões e serviços "
+            "ficaram de fora.")
+
+
 def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
               output_dir: Path | None = None, runner: Runner = default_runner,
               target_url: str | None = None, auth_path: Path | None = None,
-              target_file: str | Path | None = None) -> Path:
+              target_file: str | Path | None = None, cloud_profile: str | None = None,
+              cloud_account_of: Callable[[str], str] | None = None) -> Path:
     """Executa a auditoria autorizada e devolve a pasta com findings.json e report.md.
 
     `auth_path` é o arquivo de autorização: nele a aprovação explícita usada é marcada (used_at).
     `target_file` é o pacote (APK/IPA) da operação mobile_reversing, relativo ao projeto ou absoluto.
+    `cloud_profile` é o perfil da AWS CLI da operação cloud_audit; antes de rodar, o engine confirma
+    (`cloud_account_of`, padrão: aws sts get-caller-identity) que ele aponta para a conta aprovada.
     """
     target = Path(target).resolve()
     settings = load_config("settings")
@@ -207,9 +228,15 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         try:
             if s["approval"] == "explicit":
                 op = s["operation"]
-                if op not in approvals and policies["operations"][op].get("target", "url") == "file":
+                kind = policies["operations"][op].get("target", "url")
+                if op in approvals:
+                    pass
+                elif kind == "file":
                     approvals[op] = check_explicit_file(op, target, target_file, auth, policies)
-                elif op not in approvals:
+                elif kind == "cloud":
+                    extra = {"account_of": cloud_account_of} if cloud_account_of else {}
+                    approvals[op] = check_explicit_cloud(op, target, cloud_profile, auth, policies, **extra)
+                else:
                     approvals[op] = check_explicit(op, target, target_url, auth, policies)
             else:
                 check_operation(s["operation"], target, auth, policies)
@@ -219,7 +246,9 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
     openapi = (_resolve_openapi(approvals["api_testing"], stack, target, target_url)
                if "api_testing" in approvals else None)
     file_ops = {op for op in approvals if policies["operations"][op].get("target", "url") == "file"}
-    url_ops = set(approvals) - file_ops
+    cloud_ops = {op for op in approvals if policies["operations"][op].get("target", "url") == "cloud"}
+    url_ops = set(approvals) - file_ops - cloud_ops
+    cloud = _cloud_scope(approvals[min(cloud_ops)]) if cloud_ops else None
     package = resolve_target_file(target, target_file) if file_ops else None
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
@@ -231,10 +260,16 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
     log.log("audit_started", target=str(target), approved_by=auth.get("approved_by"),
             operations=[s["operation"] for s in selected])
     log.log("detect_stack", tags=stack["tags"], files_scanned=stack["files_scanned"])
+    def _alvo(op: str, entry: dict) -> dict:
+        if op in file_ops:
+            return {"target_file": relative_to(package, target), "sha256": entry.get("sha256")}
+        if op in cloud_ops:
+            return {"cloud": _cloud_scope(entry)}
+        return {"target_url": target_url, "allow_write_methods": entry.get("allow_write_methods") is True}
+
     for op, entry in approvals.items():   # uso único: marcada antes de executar
         mark_explicit_used(entry, auth, auth_path)
-        alvo = ({"target_file": relative_to(package, target), "sha256": entry.get("sha256")} if op in file_ops
-                else {"target_url": target_url})
+        alvo = {k: v for k, v in _alvo(op, entry).items() if k != "allow_write_methods"}
         log.log("explicit_approval_used", operation=op, **alvo,
                 approved_by=entry.get("approved_by"), used_at=entry["used_at"])
 
@@ -258,7 +293,7 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         adapter = get_adapter(name, {"tools": tools_cfg})
         raw_path = raw_dir / f"{name}.json"
         kind = getattr(adapter, "TARGET_KIND", "path")
-        tool_target = {"url": target_url, "file": package}.get(kind, target)
+        tool_target = {"url": target_url, "file": package}.get(kind, target)   # "cloud": usa a aprovação
         # no achado, o pacote aparece com o caminho relativo ao projeto
         finding_target = relative_to(package, target) if kind == "file" else tool_target
         timeout = adapter.timeout(settings) if hasattr(adapter, "timeout") else default_timeout
@@ -293,12 +328,14 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         tool_results.append(result)
 
     findings = sort_findings(dedupe(findings))
+    cloud_ran = any(r["operation"] == "cloud_audit" and r["status"] == "success" for r in tool_results)
     audit = {
         "audit_id": audit_id,
         "engine_version": settings["engine"]["version"],
         "target": str(target),
         "target_url": target_url if url_ops else None,
         "target_file": relative_to(package, target) if package else None,
+        "cloud": cloud,
         "created_at": utc_now(),
         "authorization": {
             "approved_by": str(auth.get("approved_by", "")),
@@ -306,16 +343,15 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
             "environment": str(auth.get("environment", "local")),
             "operations": sorted({s["operation"] for s in selected}),
             "explicit": [{"operation": op, "approved_by": str(e.get("approved_by", "")), "used_at": e["used_at"],
-                          **({"target_file": relative_to(package, target), "sha256": e.get("sha256")}
-                             if op in file_ops else
-                             {"target_url": target_url, "allow_write_methods": e.get("allow_write_methods") is True})}
-                         for op, e in approvals.items()],
+                          **_alvo(op, e)} for op, e in approvals.items()],
         },
         "stack": stack,
         "tool_results": tool_results,
         "findings": findings,
         "summary": summarize(findings),
-        "limitations": BASE_LIMITATIONS + ([] if url_ops else [NO_DYNAMIC])
+        "limitations": BASE_LIMITATIONS
+        + ([NO_CLUSTER, _cloud_limitation(cloud)] if cloud_ran else [NO_CLOUD])
+        + ([] if url_ops else [NO_DYNAMIC])
         + ([NO_MOBILE_PACKAGE] if MOBILE_TAGS & set(stack["tags"]) and not file_ops else [])
         + ([NO_IAC] if INFRA_TAGS & set(stack["tags"])
            and not any(r["operation"] == "iac_scan" and r["status"] == "success" for r in tool_results) else [])
@@ -344,6 +380,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--output-dir", type=Path)
     p_run.add_argument("--target-url", help="URL do alvo para dast/api_testing (precisa de aprovação explícita)")
     p_run.add_argument("--target-file", help="APK/IPA para mobile_reversing (precisa de aprovação explícita)")
+    p_run.add_argument("--cloud-profile", help="perfil da AWS CLI para cloud_audit (precisa de aprovação explícita)")
     args = parser.parse_args(argv)
 
     if args.command == "plan":
@@ -355,7 +392,8 @@ def main(argv: list[str] | None = None) -> int:
         auth = load_authorization(args.authorization)
         ops = [o.strip() for o in args.operations.split(",")] if args.operations else None
         out_dir = run_audit(args.target, auth, ops, args.output_dir, target_url=args.target_url,
-                            auth_path=args.authorization, target_file=args.target_file)
+                            auth_path=args.authorization, target_file=args.target_file,
+                            cloud_profile=args.cloud_profile)
     except AuthorizationError as exc:
         print(f"BLOQUEADO pelo modo Guided: {exc}", file=sys.stderr)
         return 2
