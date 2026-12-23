@@ -12,7 +12,7 @@ environment: local        # local | laboratorio | producao
 operations: []            # ex.: [sast, secrets_scan, dependency_scan]
 notes: ""
 
-# Aprovações EXPLÍCITAS (dast, api_testing): uma entrada por execução aprovada no chat.
+# Aprovações EXPLÍCITAS (dast, api_testing, mobile_reversing): uma entrada por execução aprovada no chat.
 # Cada entrada vale UMA vez: o engine grava used_at ao usar (e reescreve este arquivo).
 # Alvo fora de localhost/rede privada exige allow_external: true. api_testing não roda em producao.
 explicit_approvals: []
@@ -27,6 +27,12 @@ explicit_approvals: []
 #     target_url: "http://127.0.0.1:3000"
 #     openapi: "openapi.yaml"             # arquivo do projeto ou URL dentro do target_url
 #     allow_write_methods: false          # true libera POST/PUT/PATCH/DELETE (podem alterar dados)
+#     approved_by: "Nome de quem aprovou"
+#     approved_at: "2026-12-23"
+#     expires_at: "2026-12-23"
+#   - operation: mobile_reversing         # MobSF: análise estática do pacote (Docker, sem rede)
+#     target_file: "release/app.apk"      # relativo à pasta do projeto (ou absoluto, dentro dela)
+#     sha256: "<sha256 do arquivo>"       # o plan mostra; arquivo alterado depois = bloqueado
 #     approved_by: "Nome de quem aprovou"
 #     approved_at: "2026-12-23"
 #     expires_at: "2026-12-23"

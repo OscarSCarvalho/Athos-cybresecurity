@@ -1,7 +1,7 @@
 # Configurações gerais do Athos Cybersecurity Engine
 engine:
   name: Athos Cybersecurity Engine
-  version: 0.3.0
+  version: 0.4.0
   mode: guided            # único modo suportado: aprovação humana nos pontos críticos
 
 paths:
@@ -41,3 +41,10 @@ zap:
 schemathesis:
   max_examples: 50        # casos gerados por operação da API
   rate_limit: "20/s"      # limite de requisições, para não sobrecarregar o alvo
+
+mobile:
+  min_sdk_recommended: 29 # minSdk abaixo disso vira achado Low (Android 10; mesmo limite do MobSF)
+
+mobsf:
+  start_timeout_seconds: 180   # espera o MobSF subir dentro do container
+  scan_timeout_seconds: 1800   # análise de um pacote grande pode levar vários minutos

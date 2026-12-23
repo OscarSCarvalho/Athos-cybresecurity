@@ -10,9 +10,11 @@ Uso:
     python scripts/run_audit.py run  <pasta-do-projeto> [--operations sast,secrets_scan]
                                      [--authorization caminho.yaml] [--output-dir reports]
                                      [--target-url http://127.0.0.1:8080]
+                                     [--target-file app/release.apk]
 
-Operações de aprovação "explicit" (dast, api_testing) nunca rodam por padrão: só quando pedidas
-em --operations, com --target-url e uma aprovação de uso único em explicit_approvals.
+Operações de aprovação "explicit" nunca rodam por padrão: só quando pedidas em --operations, com o
+alvo (--target-url para dast/api_testing; --target-file para mobile_reversing) e uma aprovação de
+uso único em explicit_approvals.
 """
 from __future__ import annotations
 
@@ -29,11 +31,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.authorization import (AuthorizationError, check_explicit, check_operation,  # noqa: E402
-                                   load_authorization, mark_explicit_used, url_in_scope)
+from scripts.authorization import (AuthorizationError, check_explicit, check_explicit_file,  # noqa: E402
+                                   check_operation, file_sha256, load_authorization, mark_explicit_used,
+                                   resolve_target_file, url_in_scope)
 from scripts.check_tools import check_tool, environment_info, tool_env  # noqa: E402
-from scripts.common import (ENGINE_ROOT, AuditLogger, load_config, redact, utc_now,  # noqa: E402
-                            validate, write_json)
+from scripts.common import (ENGINE_ROOT, AuditLogger, load_config, redact, relative_to,  # noqa: E402
+                            utc_now, validate, write_json)
 from scripts.detect_stack import detect_stack, recommend_tools  # noqa: E402
 from scripts.export_sarif import to_sarif  # noqa: E402
 from scripts.generate_report import render  # noqa: E402
@@ -41,9 +44,12 @@ from scripts.normalize_results import dedupe, get_adapter, sort_findings, summar
 
 BASE_LIMITATIONS = [
     "Auditoria automatizada e parcial: cobre apenas as operações listadas no escopo.",
-    "Nenhum teste mobile, de infraestrutura/containers ou de cloud foi executado nesta fase.",
+    "Nenhum teste de infraestrutura/containers ou de cloud foi executado nesta fase.",
 ]
 NO_DYNAMIC = "Nenhum teste dinâmico (DAST/API) foi executado: só análise do código e das dependências."
+NO_MOBILE_PACKAGE = ("Nenhum pacote mobile (APK/IPA) foi analisado: no máximo a configuração do "
+                     "código-fonte (manifestos) foi verificada.")
+MOBILE_TAGS = {"android", "ios"}
 # Limitações acrescentadas conforme as ferramentas que rodaram
 TOOL_LIMITATIONS = {
     "semgrep": "Semgrep CE tem cobertura limitada em fluxos entre arquivos e funções.",
@@ -59,6 +65,11 @@ TOOL_LIMITATIONS = {
                      "não foi testado."),
     "schemathesis": ("Schemathesis testou a API sem autenticação e, salvo allow_write_methods, só com "
                      "GET/HEAD: operações de escrita não foram exercitadas."),
+    "mobile-config": ("A verificação de manifestos leu AndroidManifest.xml, Network Security Config, "
+                      "build.gradle e Info.plist do código-fonte, não o manifesto final mesclado pelo build."),
+    "mobsf": ("MobSF fez só análise estática do pacote, sem rede e sem executar o app (sem análise "
+              "dinâmica nem Frida): falhas de tempo de execução não foram cobertas e a decompilação de "
+              "apps ofuscados pode ser incompleta."),
 }
 
 # Assinatura: (comando, timeout) -> (exit_code, stderr)
@@ -87,8 +98,11 @@ def build_plan(target: Path) -> dict:
         r["install_hint"] = status["install_hint"]
     runnable = sorted({r["operation"] for r in recs if r["implemented"] and r["approval"] == "initial"})
     explicit = sorted({r["operation"] for r in recs if r["implemented"] and r["approval"] == "explicit"})
+    evidence = stack.get("evidence") or {}
+    packages = sorted(set(evidence.get("android_package", []) + evidence.get("ios_package", [])))
+    mobile_packages = [{"file": rel, "sha256": file_sha256(Path(target) / rel)} for rel in packages]
     return {"stack": stack, "recommended_tools": recs, "operations_to_approve": runnable,
-            "explicit_operations": explicit, "environment": env}
+            "explicit_operations": explicit, "mobile_packages": mobile_packages, "environment": env}
 
 
 def format_plan(plan: dict) -> str:
@@ -102,13 +116,20 @@ def format_plan(plan: dict) -> str:
             lines.append(f"  {label:<22}{r['tool']} -> {r['operation']} ({state})")
     future = [r["tool"] for r in plan["recommended_tools"] if not r["implemented"]]
     if future:
-        lines.append(f"  [fases futuras]    {', '.join(future)}")
+        lines.append(f"  [sem adaptador]    {', '.join(future)}")
     ops = ", ".join(plan["operations_to_approve"]) or "nenhuma"
     lines += ["", f"Operações que precisam da sua autorização inicial: {ops}",
               "Nada será executado antes da aprovação registrada em config/authorization.yaml."]
-    if plan.get("explicit_operations"):
-        lines += [f"Testes dinâmicos possíveis ({', '.join(plan['explicit_operations'])}): só com URL do alvo "
+    explicit = plan.get("explicit_operations") or []
+    dynamic = [op for op in explicit if op != "mobile_reversing"]
+    if dynamic:
+        lines += [f"Testes dinâmicos possíveis ({', '.join(dynamic)}): só com URL do alvo "
                   "e aprovação explícita de uso único, pedida a cada execução."]
+    if "mobile_reversing" in explicit:
+        lines.append("Análise de pacote mobile (mobile_reversing, MobSF): só com o arquivo APK/IPA e "
+                     "aprovação explícita de uso único (caminho + SHA-256).")
+        for pkg in plan.get("mobile_packages") or []:
+            lines.append(f"  pacote encontrado: {pkg['file']}  sha256={pkg['sha256']}")
     return "\n".join(lines)
 
 
@@ -152,10 +173,12 @@ def _resolve_openapi(approval: dict, stack: dict, target: Path, target_url: str)
 
 def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
               output_dir: Path | None = None, runner: Runner = default_runner,
-              target_url: str | None = None, auth_path: Path | None = None) -> Path:
+              target_url: str | None = None, auth_path: Path | None = None,
+              target_file: str | Path | None = None) -> Path:
     """Executa a auditoria autorizada e devolve a pasta com findings.json e report.md.
 
     `auth_path` é o arquivo de autorização: nele a aprovação explícita usada é marcada (used_at).
+    `target_file` é o pacote (APK/IPA) da operação mobile_reversing, relativo ao projeto ou absoluto.
     """
     target = Path(target).resolve()
     settings = load_config("settings")
@@ -172,8 +195,11 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
     for s in selected:
         try:
             if s["approval"] == "explicit":
-                if s["operation"] not in approvals:
-                    approvals[s["operation"]] = check_explicit(s["operation"], target, target_url, auth, policies)
+                op = s["operation"]
+                if op not in approvals and policies["operations"][op].get("target", "url") == "file":
+                    approvals[op] = check_explicit_file(op, target, target_file, auth, policies)
+                elif op not in approvals:
+                    approvals[op] = check_explicit(op, target, target_url, auth, policies)
             else:
                 check_operation(s["operation"], target, auth, policies)
         except AuthorizationError as exc:
@@ -181,6 +207,9 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
             raise AuthorizationError(f"{exc}{hint}") from None
     openapi = (_resolve_openapi(approvals["api_testing"], stack, target, target_url)
                if "api_testing" in approvals else None)
+    file_ops = {op for op in approvals if policies["operations"][op].get("target", "url") == "file"}
+    url_ops = set(approvals) - file_ops
+    package = resolve_target_file(target, target_file) if file_ops else None
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     audit_id = f"{stamp}-{_slug(target.name)}"
@@ -193,10 +222,12 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
     log.log("detect_stack", tags=stack["tags"], files_scanned=stack["files_scanned"])
     for op, entry in approvals.items():   # uso único: marcada antes de executar
         mark_explicit_used(entry, auth, auth_path)
-        log.log("explicit_approval_used", operation=op, target_url=target_url,
+        alvo = ({"target_file": relative_to(package, target), "sha256": entry.get("sha256")} if op in file_ops
+                else {"target_url": target_url})
+        log.log("explicit_approval_used", operation=op, **alvo,
                 approved_by=entry.get("approved_by"), used_at=entry["used_at"])
 
-    timeout = int(settings.get("scan", {}).get("tool_timeout_seconds", 900))
+    default_timeout = int(settings.get("scan", {}).get("tool_timeout_seconds", 900))
     env = environment_info()
     tool_results, findings = [], []
 
@@ -215,7 +246,11 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
 
         adapter = get_adapter(name, {"tools": tools_cfg})
         raw_path = raw_dir / f"{name}.json"
-        tool_target = target_url if getattr(adapter, "TARGET_KIND", "path") == "url" else target
+        kind = getattr(adapter, "TARGET_KIND", "path")
+        tool_target = {"url": target_url, "file": package}.get(kind, target)
+        # no achado, o pacote aparece com o caminho relativo ao projeto
+        finding_target = relative_to(package, target) if kind == "file" else tool_target
+        timeout = adapter.timeout(settings) if hasattr(adapter, "timeout") else default_timeout
         tool_settings = {**settings, "runtime": {"approval": approvals.get(s["operation"]), "openapi": openapi}}
         cmd = adapter.build_command(status["path"], tool_target, raw_path, tool_settings)
         result["command"] = [Path(cmd[0]).name, *cmd[1:]]
@@ -229,7 +264,9 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
             if hasattr(adapter, "sanitize_raw") and raw is not None:
                 raw = adapter.sanitize_raw(raw)
                 write_json(raw_path, raw)
-            items = adapter.normalize(raw, tool_target, severity_cfg, status["version"])
+            if hasattr(adapter, "tool_version"):
+                result["version"] = adapter.tool_version(raw) or result["version"]
+            items = adapter.normalize(raw, finding_target, severity_cfg, status["version"])
             for item in items:
                 validate(item, "finding")
             findings.extend(items)
@@ -249,22 +286,26 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         "audit_id": audit_id,
         "engine_version": settings["engine"]["version"],
         "target": str(target),
-        "target_url": target_url if approvals else None,
+        "target_url": target_url if url_ops else None,
+        "target_file": relative_to(package, target) if package else None,
         "created_at": utc_now(),
         "authorization": {
             "approved_by": str(auth.get("approved_by", "")),
             "approved_at": str(auth.get("approved_at", "")),
             "environment": str(auth.get("environment", "local")),
             "operations": sorted({s["operation"] for s in selected}),
-            "explicit": [{"operation": op, "target_url": target_url, "approved_by": str(e.get("approved_by", "")),
-                          "used_at": e["used_at"], "allow_write_methods": e.get("allow_write_methods") is True}
+            "explicit": [{"operation": op, "approved_by": str(e.get("approved_by", "")), "used_at": e["used_at"],
+                          **({"target_file": relative_to(package, target), "sha256": e.get("sha256")}
+                             if op in file_ops else
+                             {"target_url": target_url, "allow_write_methods": e.get("allow_write_methods") is True})}
                          for op, e in approvals.items()],
         },
         "stack": stack,
         "tool_results": tool_results,
         "findings": findings,
         "summary": summarize(findings),
-        "limitations": BASE_LIMITATIONS + ([] if approvals else [NO_DYNAMIC])
+        "limitations": BASE_LIMITATIONS + ([] if url_ops else [NO_DYNAMIC])
+        + ([NO_MOBILE_PACKAGE] if MOBILE_TAGS & set(stack["tags"]) and not file_ops else [])
         + [TOOL_LIMITATIONS[r["tool"]] for r in tool_results
            if r["status"] == "success" and r["tool"] in TOOL_LIMITATIONS],
     }
@@ -289,6 +330,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--authorization", type=Path, default=ENGINE_ROOT / "config" / "authorization.yaml")
     p_run.add_argument("--output-dir", type=Path)
     p_run.add_argument("--target-url", help="URL do alvo para dast/api_testing (precisa de aprovação explícita)")
+    p_run.add_argument("--target-file", help="APK/IPA para mobile_reversing (precisa de aprovação explícita)")
     args = parser.parse_args(argv)
 
     if args.command == "plan":
@@ -300,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
         auth = load_authorization(args.authorization)
         ops = [o.strip() for o in args.operations.split(",")] if args.operations else None
         out_dir = run_audit(args.target, auth, ops, args.output_dir, target_url=args.target_url,
-                            auth_path=args.authorization)
+                            auth_path=args.authorization, target_file=args.target_file)
     except AuthorizationError as exc:
         print(f"BLOQUEADO pelo modo Guided: {exc}", file=sys.stderr)
         return 2

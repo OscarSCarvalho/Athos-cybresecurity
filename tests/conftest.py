@@ -73,3 +73,29 @@ def web_auth(tmp_path, lab_url):
                                    {"operation": "api_testing", "openapi": f"{lab_url}/openapi.json",
                                     **approval}]}
     return project, auth
+
+
+ANDROID_LAB = PROJECTS / "vulnerable_android_app"
+IOS_LAB = PROJECTS / "vulnerable_ios_app"
+LAB_SECRET = "athos-lab-chave-falsa-0001"   # valor falso do strings.xml do laboratório Android
+
+
+@pytest.fixture
+def mobile_project(tmp_path):
+    """Cópia do app Android de laboratório + um pacote APK (conteúdo falso) + autorização de teste."""
+    import shutil
+
+    from scripts.authorization import file_sha256
+
+    project = tmp_path / "androidlab"
+    shutil.copytree(ANDROID_LAB, project)
+    (project / "release").mkdir()
+    apk = project / "release" / "lab-athos.apk"
+    apk.write_bytes(b"PK\x03\x04 pacote falso de teste")
+    auth = {"authorized": True, "project": {"name": "androidlab", "target_path": str(project)},
+            "approved_by": "Responsável de Teste", "approved_at": "2026-12-23",
+            "environment": "laboratorio", "operations": ["sast", "secrets_scan", "dependency_scan"],
+            "explicit_approvals": [{"operation": "mobile_reversing", "target_file": "release/lab-athos.apk",
+                                    "sha256": file_sha256(apk), "approved_by": "Responsável de Teste",
+                                    "approved_at": "2026-12-23", "expires_at": "2099-12-31"}]}
+    return project, auth

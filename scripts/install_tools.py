@@ -81,7 +81,7 @@ def format_install_plan(plan: list[dict]) -> str:
             lines.append(f"  OK  {item['tool']:<13} já instalada ({item['version'] or '?'})")
             continue
         how = " ".join(item["command"]) if item["command"] else f"manual: {item['hint']}"
-        future = "" if item["implemented"] else " [fase futura]"
+        future = "" if item["implemented"] else " [sem adaptador]"
         lines.append(f"  --  {item['tool']:<13} {how}{future}")
         if item["sensitive"]:
             lines.append("      atenção: instalar NÃO autoriza executar; o uso exige aprovação explícita.")

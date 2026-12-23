@@ -1,0 +1,68 @@
+{
+ "version": "v4.7.2",
+ "file_name": "athos-app.ipa",
+ "app_name": "LabApp",
+ "app_type": "Objective C",
+ "size": "0.0MB",
+ "md5": "ef514c9579ca3fa6cac3f5938a203664",
+ "sha1": "4b6d180453d578ce4c541be9e00d136635ec1721",
+ "sha256": "efb580c35776c5aa43a464dd58c8a01e68a97f7fc87c71958e98e7b40ec43d80",
+ "app_version": "1.0",
+ "min_os_version": "12.0",
+ "bundle_id": "com.athos.labios",
+ "permissions": {},
+ "ats_analysis": {
+  "ats_findings": [
+   {
+    "issue": "App Transport Security AllowsArbitraryLoads is allowed",
+    "severity": "high",
+    "description": "App Transport Security restrictions are disabled for all network connections. Disabling ATS means that unsecured HTTP connections are allowed. HTTPS connections are also allowed, and are still subject to default server trust evaluation. However, extended security checks like requiring a minimum Transport Layer Security (TLS) protocol version—are disabled. This setting is not applicable to domains listed in NSExceptionDomains."
+   },
+   {
+    "issue": "Insecure WebView load is allowed",
+    "severity": "high",
+    "description": "App Transport Security restrictions are disabled for requests made from WebViews without affecting your URLSession connections. This setting is not applicable to domains listed in NSExceptionDomains."
+   },
+   {
+    "issue": "NSExceptionDomains",
+    "severity": "info",
+    "description": "legado.athos.local"
+   },
+   {
+    "issue": "Insecure communication to legado.athos.local is allowed",
+    "severity": "high",
+    "description": "NSExceptionAllowsInsecureHTTPLoads allows insecure HTTP loads to legado.athos.local, or to be able to loosen the server trust evaluation requirements for HTTPS connections to the domain."
+   },
+   {
+    "issue": "NSIncludesSubdomains set to TRUE for legado.athos.local",
+    "severity": "info",
+    "description": "NSIncludesSubdomains applies the ATS exceptions for the given domain to all subdomains as well. For example, the ATS exceptions in the domain exception dictionary apply to legado.athos.local, as well as math.legado.athos.local, history.legado.athos.local, and so on. Otherwise, if the value is NO, the exceptions apply only to legado.athos.local."
+   },
+   {
+    "issue": "NSRequiresCertificateTransparency set to NO for legado.athos.local",
+    "severity": "warning",
+    "description": "Certificate Transparency (CT) is a protocol that ATS can use to identify mistakenly or maliciously issued X.509 certificates. Set the value for the NSRequiresCertificateTransparency key to YES to require that for a given domain, server certificates are supported by valid, signed CT timestamps from at least two CT logs trusted by Apple. This key is optional. The default value is NO."
+   }
+  ],
+  "ats_summary": {
+   "high": 3,
+   "warning": 1,
+   "info": 2,
+   "secure": 0
+  }
+ },
+ "binary_analysis": {
+  "findings": {},
+  "summary": {}
+ },
+ "macho_analysis": {},
+ "dylib_analysis": [],
+ "framework_analysis": [],
+ "code_analysis": {
+  "findings": {},
+  "summary": {}
+ },
+ "secrets": [],
+ "certificate_analysis": {},
+ "secrets_total": 0
+}
