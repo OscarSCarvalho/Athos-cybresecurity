@@ -55,6 +55,33 @@ def get_version(binary_path: str, version_args: list[str], timeout: int = 30) ->
     return match.group(1) if match else None
 
 
+def _fresh_windows_path() -> str | None:
+    """PATH atual do registro do Windows. Ferramentas instaladas pelo winget durante a sessão
+    só aparecem no PATH do processo depois de reabrir o terminal; assim elas já são achadas."""
+    try:
+        import winreg
+    except ImportError:
+        return None
+    parts = []
+    for root, key in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                      (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(root, key) as handle:
+                parts.append(os.path.expandvars(winreg.QueryValueEx(handle, "Path")[0]))
+        except OSError:
+            continue
+    return os.pathsep.join(parts) or None
+
+
+def find_binary(binary: str) -> str | None:
+    path = shutil.which(binary)
+    if path is None and platform.system() == "Windows":
+        fresh = _fresh_windows_path()
+        if fresh:
+            path = shutil.which(binary, path=fresh)
+    return path
+
+
 def install_hint(cfg: dict, env: dict) -> str:
     hints = cfg.get("install", {})
     key = "windows" if env["is_windows"] else "linux"
@@ -65,7 +92,7 @@ def check_tool(name: str, cfg: dict, env: dict | None = None) -> dict:
     env = env or environment_info()
     path = None
     for binary in [cfg["binary"], *cfg.get("alt_binaries", [])]:
-        path = shutil.which(binary)
+        path = find_binary(binary)
         if path:
             break
     via_docker = bool(cfg.get("via_docker"))

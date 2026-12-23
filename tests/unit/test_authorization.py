@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from scripts.authorization import AuthorizationError, check_operation
+from scripts.authorization import AuthorizationError, check_operation, load_authorization
 
 
 def test_operacao_automatica_dispensa_autorizacao(tmp_path):
@@ -45,3 +45,11 @@ def test_operacoes_sensiveis_nunca_rodam_automaticamente(vulnerable_app, valid_a
 def test_operacao_desconhecida(vulnerable_app, valid_auth):
     with pytest.raises(AuthorizationError, match="desconhecida"):
         check_operation("rm_rf", vulnerable_app, valid_auth)
+
+
+@pytest.mark.parametrize("content", ['target_path: "C:\\Users\\x"\n', "- só uma lista\n"])
+def test_arquivo_de_autorizacao_invalido_bloqueia_sem_traceback(tmp_path, content):
+    path = tmp_path / "auth.yaml"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(AuthorizationError, match="inválido"):
+        load_authorization(path)

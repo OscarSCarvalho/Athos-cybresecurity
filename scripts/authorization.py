@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+import yaml
+
 from scripts.common import load_config, load_yaml
 
 
@@ -14,7 +16,13 @@ class AuthorizationError(Exception):
 def load_authorization(path: Path) -> dict:
     if not path.exists():
         raise AuthorizationError(f"Arquivo de autorização não encontrado: {path}")
-    return load_yaml(path)
+    try:
+        data = load_yaml(path)
+    except yaml.YAMLError as exc:
+        raise AuthorizationError(f"Arquivo de autorização inválido (YAML): {path}") from exc
+    if not isinstance(data, dict):
+        raise AuthorizationError(f"Arquivo de autorização inválido: {path}")
+    return data
 
 
 def _is_inside(child: Path, parent: Path) -> bool:

@@ -61,3 +61,16 @@ def test_recomendacao_seleciona_por_tecnologia():
     assert "mobsf" not in recs
     assert recs["zap"]["approval"] == "explicit"
     assert recs["semgrep"]["implemented"] is True
+
+
+def test_manifesto_de_dependencias_aciona_sca(tmp_path):
+    """Só um requirements.txt (sem .py) já basta para recomendar OSV-Scanner e Trivy."""
+    (tmp_path / "requirements.txt").write_text("pyyaml==5.3\n")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "go.mod").write_text("module x\n")
+    stack = detect_stack(tmp_path)
+    assert stack["dependencies"] == ["dependency_manifest"]
+    assert stack["evidence"]["dependency_manifest"] == ["requirements.txt", "sub/go.mod"]
+    tools = {r["tool"] for r in recommend_tools(stack)}
+    assert {"osv-scanner", "trivy"} <= tools
+    assert "osv-scanner" not in {r["tool"] for r in recommend_tools(detect_stack(PROJECTS / "empty_project"))}

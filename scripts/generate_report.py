@@ -28,7 +28,8 @@ def _cell(text) -> str:
 
 def _stack(stack: dict) -> str:
     labels = {"languages": "Linguagens", "frameworks": "Frameworks", "databases": "Bancos de dados",
-              "infrastructure": "Infraestrutura", "cloud": "Cloud", "mobile": "Mobile", "api": "APIs"}
+              "infrastructure": "Infraestrutura", "cloud": "Cloud", "mobile": "Mobile", "api": "APIs",
+              "dependencies": "Manifestos de dependências"}
     rows = []
     for key, label in labels.items():
         value = stack.get(key) or []
@@ -74,6 +75,7 @@ def _findings(findings: list[dict]) -> str:
             f"| ID | `{f['id']}` |",
             f"| Categoria | {f['category']} |",
             f"| Local | `{_cell(loc)}` |",
+            f"| CVE | {f.get('cve') or '-'} |",
             f"| CWE | {', '.join(f.get('cwe') or []) or '-'} |",
             f"| OWASP | {_cell(', '.join(f.get('owasp') or []) or '-')} |",
             f"| Ferramenta | {f['tool']['name']} (`{_cell(f['tool'].get('rule_id'))}`) |",

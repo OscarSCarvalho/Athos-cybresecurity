@@ -1,4 +1,4 @@
-"""Fluxo completo com saídas reais de Gitleaks/Semgrep gravadas como fixtures (sem rede)."""
+"""Fluxo completo com saídas reais das ferramentas gravadas como fixtures (sem rede)."""
 import json
 import shutil
 
@@ -7,8 +7,17 @@ import pytest
 from conftest import load_raw
 from scripts import run_audit as ra
 from scripts.authorization import AuthorizationError
+from scripts.check_tools import find_binary
 
 SECRET = "Zx9fQ2LmT7pW4kR8vN3bY6cJ1hD5sA0eG"
+# ferramenta -> (opção que recebe o arquivo de saída, fixture com a saída real)
+RAW = {
+    "gitleaks": ("--report-path", "gitleaks_report.json"),
+    "semgrep": ("--output", "semgrep_report.json"),
+    "bandit": ("-o", "bandit_report.json"),
+    "osv-scanner": ("--output-file", "osv_scanner_report.json"),
+    "trivy": ("--output", "trivy_report.json"),
+}
 
 
 @pytest.fixture
@@ -24,12 +33,10 @@ def make_runner(target, calls):
     def runner(cmd, timeout):
         calls.append(cmd)
         tool = cmd[0].rsplit("/", 1)[-1]
-        flag = "--report-path" if tool == "gitleaks" else "--output"
-        raw_path = cmd[cmd.index(flag) + 1]
-        name = "gitleaks_report.json" if tool == "gitleaks" else "semgrep_report.json"
-        with open(raw_path, "w", encoding="utf-8") as fh:
+        flag, name = RAW[tool]
+        with open(cmd[cmd.index(flag) + 1], "w", encoding="utf-8") as fh:
             json.dump(load_raw(name, target), fh)
-        return 0, ""
+        return (1 if tool == "osv-scanner" else 0), ""   # OSV sai com 1 quando acha vulnerabilidades
     return runner
 
 
@@ -37,15 +44,24 @@ def test_auditoria_completa(vulnerable_app, valid_auth, tools_installed, tmp_pat
     calls = []
     out = ra.run_audit(vulnerable_app, valid_auth, output_dir=tmp_path / "reports",
                        runner=make_runner(vulnerable_app, calls))
-    assert len(calls) == 2
+    assert sorted(c[0].rsplit("/", 1)[-1] for c in calls) == sorted(RAW)
     audit = json.loads((out / "findings.json").read_text(encoding="utf-8"))
-    assert audit["summary"]["total"] == 3
+    # 1 Gitleaks + 2 Semgrep + 4 Bandit + 8 dependências (OSV e Trivy unificados)
+    assert audit["summary"]["total"] == 15
     assert {r["status"] for r in audit["tool_results"]} == {"success"}
     assert audit["authorization"]["approved_by"] == "Responsável de Teste"
+    assert any("OSV-Scanner" in item for item in audit["limitations"])
 
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "não** é uma certificação" in report
-    assert "ATH-GL-" in report and "ATH-SG-" in report
+    for prefix in ("ATH-GL-", "ATH-SG-", "ATH-BD-", "ATH-OSV-"):
+        assert prefix in report
+    assert "CVE-2020-1747" in report
+
+    sarif = json.loads((out / "findings.sarif").read_text(encoding="utf-8"))
+    assert sum(len(r["results"]) for r in sarif["runs"]) == 15
+    bandit_raw = json.loads((out / "raw" / "bandit.json").read_text(encoding="utf-8"))
+    assert not any("code" in r for r in bandit_raw["results"])     # trechos de código removidos
 
     log = [json.loads(line) for line in (out / "audit-log.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [e["event"] for e in log][0] == "audit_started"
@@ -110,7 +126,7 @@ def test_falha_da_ferramenta_e_registrada_sem_vazar_segredo(vulnerable_app, vali
 
 def test_plano_nao_exige_autorizacao(vulnerable_app):
     plan = ra.build_plan(vulnerable_app)
-    assert plan["operations_to_approve"] == ["sast", "secrets_scan"]
+    assert plan["operations_to_approve"] == ["dependency_scan", "sast", "secrets_scan"]
     assert "Nada será executado" in ra.format_plan(plan)
 
 
@@ -120,6 +136,21 @@ def test_cli_bloqueado_retorna_2(vulnerable_app, tmp_path, capsys):
     code = ra.main(["run", str(vulnerable_app), "--authorization", str(auth), "--output-dir", str(tmp_path)])
     assert code == 2
     assert "BLOQUEADO" in capsys.readouterr().err
+
+
+def test_osv_sem_manifesto_nao_e_falha(vulnerable_app, valid_auth, tools_installed, tmp_path):
+    """OSV-Scanner sai com 128 e sem arquivo quando não acha manifestos: zero achados, não erro."""
+    out = ra.run_audit(vulnerable_app, valid_auth, operations=["dependency_scan"], output_dir=tmp_path,
+                       runner=lambda cmd, timeout: (128 if "osv-scanner" in cmd[0] else 0, ""))
+    audit = json.loads((out / "findings.json").read_text(encoding="utf-8"))
+    osv = next(r for r in audit["tool_results"] if r["tool"] == "osv-scanner")
+    assert osv["status"] == "success" and osv["findings_count"] == 0 and osv["raw_output"] is None
+
+
+def test_bloqueio_sugere_operations(vulnerable_app, valid_auth, tools_installed, tmp_path):
+    with pytest.raises(AuthorizationError, match="--operations"):
+        ra.run_audit(vulnerable_app, {**valid_auth, "operations": ["sast", "secrets_scan"]},
+                     output_dir=tmp_path, runner=lambda c, t: pytest.fail("não deveria executar"))
 
 
 @pytest.mark.skipif(not (shutil.which("gitleaks") and shutil.which("semgrep")),
@@ -145,3 +176,35 @@ def test_execucao_real_das_ferramentas(vulnerable_app, valid_auth, tmp_path, mon
     for file in out.rglob("*"):
         if file.is_file():
             assert SECRET not in file.read_text(encoding="utf-8"), file
+
+
+@pytest.mark.skipif(not (find_binary("gitleaks") and find_binary("bandit")),
+                    reason="Gitleaks e Bandit não instalados")
+def test_execucao_real_bandit_e_gitleaks(vulnerable_app, valid_auth, tmp_path):
+    """Roda Bandit e Gitleaks de verdade (offline). Semgrep entra se estiver instalado."""
+    out = ra.run_audit(vulnerable_app, valid_auth, operations=["sast", "secrets_scan"], output_dir=tmp_path)
+    audit = json.loads((out / "findings.json").read_text(encoding="utf-8"))
+    status = {r["tool"]: r["status"] for r in audit["tool_results"]}
+    assert status["bandit"] == "success" and status["gitleaks"] == "success"
+    assert any(f["tool"]["rule_id"] == "B602" for f in audit["findings"])
+    for file in out.rglob("*"):
+        if file.is_file():
+            assert SECRET not in file.read_text(encoding="utf-8"), file
+
+
+@pytest.mark.skipif(not (find_binary("osv-scanner") and find_binary("trivy")),
+                    reason="OSV-Scanner e Trivy não instalados")
+def test_execucao_real_sca(tmp_path):
+    """Roda OSV-Scanner e Trivy de verdade. Precisa de internet (OSV.dev e banco do Trivy)."""
+    project = tmp_path / "deps"
+    project.mkdir()
+    (project / "requirements.txt").write_text("pyyaml==5.3\n", encoding="utf-8")
+    auth = {"authorized": True, "project": {"name": "deps", "target_path": str(project)},
+            "approved_by": "Responsável de Teste", "approved_at": "2026-12-23",
+            "operations": ["dependency_scan"]}
+    out = ra.run_audit(project, auth, operations=["dependency_scan"], output_dir=tmp_path / "reports")
+    audit = json.loads((out / "findings.json").read_text(encoding="utf-8"))
+    assert {r["tool"]: r["status"] for r in audit["tool_results"]} == {
+        "osv-scanner": "success", "trivy": "success"}
+    assert "CVE-2020-1747" in {f["cve"] for f in audit["findings"]}
+    assert len({f["fingerprint"] for f in audit["findings"]}) == len(audit["findings"])

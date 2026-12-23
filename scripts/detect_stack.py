@@ -48,10 +48,19 @@ JS_DEPS = {
     "@prisma/client": ("databases", "sql_orm"), "redis": ("databases", "redis"),
     "aws-sdk": ("cloud", "aws"), "@aws-sdk/client-s3": ("cloud", "aws"),
 }
+# Manifestos e lockfiles que o SCA (OSV-Scanner/Trivy) sabe ler
+DEPENDENCY_MANIFESTS = {
+    "pyproject.toml", "pipfile", "pipfile.lock", "poetry.lock", "uv.lock", "package.json",
+    "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "go.mod", "go.sum", "pom.xml",
+    "build.gradle", "build.gradle.kts", "gradle.lockfile", "gemfile", "gemfile.lock",
+    "composer.json", "composer.lock", "cargo.toml", "cargo.lock", "packages.lock.json",
+    "pubspec.lock", "mix.lock",
+}
 FRONTEND = {"react", "nextjs", "vue", "angular"}
 API_FRAMEWORKS = {"fastapi", "express", "nestjs", "flask", "django", "spring_boot"}
 
-CATEGORIES = ["languages", "frameworks", "databases", "infrastructure", "cloud", "mobile", "api"]
+CATEGORIES = ["languages", "frameworks", "databases", "infrastructure", "cloud", "mobile", "api",
+              "dependencies"]
 
 
 class StackDetector:
@@ -103,6 +112,8 @@ class StackDetector:
             self.add("databases", "sql", path)
 
         # Dependências / manifestos
+        if lower in DEPENDENCY_MANIFESTS or ext == ".csproj" or (lower.startswith("requirements") and ext == ".txt"):
+            self.add("dependencies", "dependency_manifest", path)
         if lower.startswith("requirements") and ext == ".txt" or lower in ("pyproject.toml", "pipfile"):
             self._python_deps(path)
         elif lower == "manage.py":
@@ -246,7 +257,8 @@ def format_stack(stack: dict) -> str:
     lines = [f"Projeto: {stack['target']}", f"Arquivos analisados: {stack['files_scanned']}"
              + (" (limite atingido)" if stack["truncated"] else "")]
     labels = {"languages": "Linguagens", "frameworks": "Frameworks", "databases": "Bancos de dados",
-              "infrastructure": "Infraestrutura", "cloud": "Cloud", "mobile": "Mobile", "api": "APIs"}
+              "infrastructure": "Infraestrutura", "cloud": "Cloud", "mobile": "Mobile", "api": "APIs",
+              "dependencies": "Manifestos de dependências"}
     for key, label in labels.items():
         value = stack[key]
         if isinstance(value, dict):
