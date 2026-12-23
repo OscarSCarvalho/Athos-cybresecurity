@@ -55,6 +55,14 @@ tool_mapping:
     "1": Low
     "0": Informational
     default: Medium
+  checkov:                # o Checkov gratuito não informa severidade; regras fora do catálogo do Athos
+    default: Low          # (modules/infrastructure_security/iac.py) ficam Low
+  kubescape:
+    Critical: Critical
+    High: High
+    Medium: Medium
+    Low: Low
+    default: Medium
   mobsf:                  # severidade do MobSF ("secure", "good" e "suppressed" não viram achado)
     high: High
     warning: Medium

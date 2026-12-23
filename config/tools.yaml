@@ -93,18 +93,77 @@ tools:
     notes: "Nesta fase só dependências (trivy fs --scanners vuln). Baixa o banco na 1ª execução."
     last_validated: "2026-12-23"
 
+  # Infraestrutura como código (operação iac_scan, aprovação inicial: só lê arquivos do projeto).
+  # A ordem importa: quando duas ferramentas apontam a mesma falha, fica o achado da primeira
+  # (o Trivy informa a linha exata). Equivalências em modules/infrastructure_security/iac.py.
+  trivy-config:
+    category: infrastructure_security
+    operation: iac_scan
+    module: modules.infrastructure_security.trivy_config_adapter
+    binary: trivy
+    version_args: [--version]
+    license: Apache-2.0
+    implemented: true
+    triggers: [docker, kubernetes, terraform, cloudformation, helm]
+    install:
+      windows: "winget install AquaSecurity.Trivy  (o mesmo Trivy do dependency_scan)"
+      linux: "https://trivy.dev (apt/rpm/binário)"
+    install_cmd:
+      windows: [winget, install, --id, AquaSecurity.Trivy, -e, --accept-source-agreements, --accept-package-agreements]
+    notes: "trivy config: Dockerfile, Kubernetes, Terraform, CloudFormation e Helm. Baixa as regras públicas na 1ª execução."
+    last_validated: "2026-12-23"
+
   checkov:
     category: infrastructure_security
     operation: iac_scan
-    binary: checkov
+    module: modules.infrastructure_security.checkov_adapter
+    binary: docker
+    via_docker: true          # imagem oficial, sem rede e só leitura (scripts/checkov_scan.py)
+    docker_image: "bridgecrew/checkov:latest"
     version_args: [--version]
     license: Apache-2.0
-    implemented: false
+    implemented: true
     triggers: [terraform, docker, kubernetes, cloudformation, helm]
     install:
-      windows: "pip install checkov"
-      linux: "pip install checkov"
-    last_validated: "2026-12-20"
+      windows: "Docker Desktop + docker pull bridgecrew/checkov:latest (~800 MB)"
+      linux: "Docker + docker pull bridgecrew/checkov:latest (ou pip install checkov)"
+      docker: "docker pull bridgecrew/checkov:latest"
+    install_cmd:
+      windows: [docker, pull, "bridgecrew/checkov:latest"]
+      linux: [docker, pull, "bridgecrew/checkov:latest"]
+    notes: "Só a parte gratuita: sem chave de API e sem a plataforma Prisma Cloud (paga). Não informa severidade."
+    last_validated: "2026-12-23"
+
+  kubescape:
+    category: infrastructure_security
+    operation: iac_scan
+    module: modules.infrastructure_security.kubescape_adapter
+    binary: kubescape
+    version_args: [version]
+    license: Apache-2.0
+    implemented: true
+    triggers: [kubernetes, helm]
+    install:
+      windows: "winget install kubescape.kubescape"
+      linux: "https://kubescape.io/docs/install-cli/"
+    install_cmd:
+      windows: [winget, install, --id, kubescape.kubescape, -e, --accept-source-agreements, --accept-package-agreements]
+    notes: "Só arquivos do projeto, com --keep-local (nada vai para a plataforma ARMO, que é paga). Baixa as regras públicas do GitHub."
+    last_validated: "2026-12-23"
+
+  compose-config:
+    category: container_security
+    operation: iac_scan
+    module: modules.infrastructure_security.compose_config_adapter
+    builtin: true                  # scripts/compose_check.py, roda com o Python do engine
+    binary: python
+    license: MIT (Athos)
+    implemented: true
+    triggers: [docker_compose]
+    install:
+      windows: "Embutida no Athos"
+      linux: "Embutida no Athos"
+    last_validated: "2026-12-23"
 
   # Operações web (dast, api_testing) têm aprovação "explicit": só rodam com --operations,
   # --target-url e uma entrada válida em explicit_approvals (uso único).

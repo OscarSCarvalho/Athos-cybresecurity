@@ -99,3 +99,20 @@ def mobile_project(tmp_path):
                                     "sha256": file_sha256(apk), "approved_by": "Responsável de Teste",
                                     "approved_at": "2026-12-23", "expires_at": "2099-12-31"}]}
     return project, auth
+
+
+INFRA_LAB = PROJECTS / "vulnerable_infra"
+INFRA_SECRETS = ("lab-senha-falsa-0001", "lab-senha-falsa-0002", "lab-senha-falsa-0003")
+
+
+@pytest.fixture
+def infra_project(tmp_path):
+    """Cópia da infraestrutura de laboratório + autorização de teste (iac_scan)."""
+    import shutil
+
+    project = tmp_path / "infralab"
+    shutil.copytree(INFRA_LAB, project)
+    auth = {"authorized": True, "project": {"name": "infralab", "target_path": str(project)},
+            "approved_by": "Responsável de Teste", "approved_at": "2026-12-23",
+            "environment": "laboratorio", "operations": ["iac_scan", "secrets_scan"]}
+    return project, auth

@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    privileged: true
+    ports:
+      - "8000:8000"
+  db:
+    image: postgres:latest
+    environment:
+      POSTGRES_PASSWORD: lab-senha-falsa-0002
+    ports:
+      - "5432:5432"

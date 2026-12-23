@@ -11,7 +11,9 @@ de segurança de software. O Claude planeja, coordena e interpreta. Ferramentas 
 source fazem as verificações. Execução no **modo Guided**: nada sensível roda sem autorização
 humana registrada.
 
-- Responsável: Oscar (Senhor Oscar)
+- Responsável: Oscar (Senhor Oscar). Iniciante em cibersegurança: **explicar sempre** em linguagem
+  simples o que cada ferramenta/achado significa. O projeto é um experimento: **só ferramentas
+  gratuitas e open source**, sem cadastro, chave de API ou plataforma paga.
 - Repositório: https://github.com/OscarSCarvalho/Athos-cybresecurity
 - Branch principal: `main`
 - Ambiente: Windows + WSL2/Docker. Python, YAML, JSON/SARIF, Pytest.
@@ -19,14 +21,16 @@ humana registrada.
 
 ## Onde paramos
 
-**Fase 4 (Mobile) concluída em 2026-12-23, versão 0.4.0.** Merge do PR #6 (branch
-`fase-4-mobile`) na `main` feito pelo Oscar em 2026-12-23 (commit `a3b915d`).
+**Fase 5a (Infraestrutura como código) concluída em 2026-12-23, versão 0.5.0**, na branch
+`fase-5a-iac` (commits locais; falta enviar e abrir o PR). Fase 4 já está na `main` (PR #6).
+A Fase 5 foi dividida pelo Oscar: 5a = IaC (feita), 5b = cloud real com Prowler (depois).
 
 - [x] Branch padrão trocada para `main`.
 - [ ] Oscar: revisar as decisões da Fase 1 listadas abaixo e dizer se quer mudar alguma.
 - [x] Branch `fase-2-sca` enviada e PR #2 com merge na `main`.
 - [x] Branch `fase-3-web-api` enviada e PR #4 com merge na `main`.
 - [x] Branch `fase-4-mobile` enviada e PR #6 com merge na `main`.
+- [ ] Branch `fase-5a-iac`: enviar, abrir PR e Oscar fazer o merge.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 
 ## Status por fase
@@ -37,12 +41,13 @@ humana registrada.
 | 2. Ferramentas e execução | ✅ Concluída (2026-12-23, PR #2) | SCA (OSV-Scanner/Trivy), instalador, Bandit, SARIF |
 | 3. Web e APIs | ✅ Concluída (2026-12-23, PR #4) | Aprovação explícita de uso único, cabeçalhos HTTP, ZAP passivo, Schemathesis |
 | 4. Mobile | ✅ Concluída (2026-12-23, PR #6) | Manifestos (embutida), MobSF estático sem rede, aprovação por arquivo, MASVS |
-| 5. Infra e Cloud | ⏳ Próxima | Trivy, Checkov, Prowler, Kubescape |
+| 5a. Infra como código | ✅ Concluída (2026-12-23, branch `fase-5a-iac`) | Trivy config, Checkov (Docker), Kubescape, docker-compose (embutida) |
+| 5b. Cloud real | ⏳ Próxima (quando houver conta de teste) | Prowler (`cloud_audit` explícita) |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
 | 7. Inteligência e relatórios | ⬜ Não iniciada | Relatório executivo, correlação, reteste |
 | 8. Validação final | ⬜ Não iniciada | Laboratório vulnerável, critérios de aceite |
 
-## O que existe hoje (Fases 1 a 4)
+## O que existe hoje (Fases 1 a 5a)
 
 | Item | Onde |
 | --- | --- |
@@ -56,13 +61,17 @@ humana registrada.
 | Aprovação explícita de uso único | `scripts/authorization.py` (`check_explicit` p/ URL, `check_explicit_file` p/ arquivo + SHA-256, `mark_explicit_used`) + `explicit_approvals` no arquivo do projeto |
 | Verificação de manifestos mobile (embutida) | `scripts/mobile_check.py` (AndroidManifest, Network Security Config, build.gradle, Info.plist) |
 | MobSF em Docker sem rede | `scripts/mobsf_scan.py` (`--network none`, API chamada por dentro do container) |
+| Checkov em Docker sem rede | `scripts/checkov_scan.py` (projeto montado só leitura, sem scanner de segredos) |
+| Verificação de docker-compose (embutida) | `scripts/compose_check.py` |
+| Catálogo de equivalências de IaC | `modules/infrastructure_security/iac.py` (43 verificações; Checkov/Trivy/Kubescape) |
 | Verificação de cabeçalhos HTTP (embutida) | `scripts/http_check.py` |
 | Normalização e relatório | `scripts/normalize_results.py`, `scripts/generate_report.py`, `scripts/export_sarif.py`, `templates/technical_report.md` |
-| Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py`, `modules/web_security/http_headers_adapter.py` e `zap_adapter.py`, `modules/api_security/schemathesis_adapter.py`, `modules/mobile_security/mobile_config_adapter.py` e `mobsf_adapter.py` |
+| Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py`, `modules/web_security/http_headers_adapter.py` e `zap_adapter.py`, `modules/api_security/schemathesis_adapter.py`, `modules/mobile_security/mobile_config_adapter.py` e `mobsf_adapter.py`, `modules/infrastructure_security/trivy_config_adapter.py`, `checkov_adapter.py`, `kubescape_adapter.py` e `compose_config_adapter.py` |
 | Referências | `references/owasp_top10.md`, `owasp_api_top10.md`, `owasp_masvs.md`, `cwe_catalog.md`, `cvss_guide.md` |
 | Laboratório local para testes web | `tests/fixtures/lab_server.py` (127.0.0.1, porta livre) |
+| Laboratório de IaC | `tests/fixtures/projects/vulnerable_infra` (Dockerfile, compose, Terraform AWS, Kubernetes) |
 | Laboratório mobile | `tests/fixtures/projects/vulnerable_android_app`, `vulnerable_ios_app` e `tests/fixtures/build_lab_apk.py` (compila o APK com o SDK local, sem Gradle) |
-| Testes (192) | `tests/` — rodar com `python -m pytest` |
+| Testes (211) | `tests/` — rodar com `python -m pytest` |
 
 Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário → autorização gravada em
 `reports/authorizations/<projeto>.yaml` → `run_audit.py run <pasta> --authorization ...` →
@@ -110,18 +119,29 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-23 | `minSdk` < 29 vira achado Low (configurável em `mobile.min_sdk_recommended`) | Mesmo limite do MobSF, mas sem tratar como falha grave |
 | 2026-12-23 | Saída bruta do MobSF guarda só seções de análise; segredos só com o nome | Strings, URLs, logs e Info.plist podem conter dados do app |
 | 2026-12-23 | APK de laboratório compilado na hora (não versionado) | Evitar binários no repositório |
+| 2026-12-23 | Fase 5 dividida: 5a (IaC, arquivos) agora; 5b (Prowler, cloud real) depois | Decisão do Oscar; 5b precisa de conta de teste |
+| 2026-12-23 | Só ferramentas gratuitas; partes pagas (Prisma Cloud, ARMO) nunca usadas | Pedido do Oscar: projeto é experimento |
+| 2026-12-23 | Checkov pela imagem Docker oficial, sem rede e com o projeto só leitura | Evita conflitos do pip e garante que nada sai da máquina |
+| 2026-12-23 | Checkov com `--skip-framework secrets` | Segredos são do Gitleaks; o scanner do Checkov copiaria contexto |
+| 2026-12-23 | Catálogo de equivalências de IaC com severidade do Athos; fora do catálogo: Trivy/Kubescape mantêm a sua, Checkov = Low | O Checkov gratuito não informa severidade; evita 3 achados para a mesma falha |
+| 2026-12-23 | Ordem das ferramentas de IaC: Trivy config, Checkov, Kubescape, compose | No dedupe fica a 1ª; o Trivy dá a linha exata |
+| 2026-12-23 | Verificação embutida de docker-compose | Checkov e Trivy não analisam compose (banco exposto, privileged, senha no arquivo) |
+| 2026-12-23 | Kubernetes: fingerprint por arquivo (não por workload) | As ferramentas nomeiam o recurso de jeitos diferentes; vários workloads no mesmo arquivo juntam a mesma falha |
+| 2026-12-23 | Análise de imagens Docker prontas (trivy image) fica para depois | Precisa decidir como aprovar qual imagem analisar |
 
 ## Próximos passos
 
-1. **Fase 5 (Infra e Cloud):** Trivy (imagens/IaC), Checkov, Kubescape, Prowler (`cloud_audit`
-   explícita). O Docker já funciona.
-2. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
-3. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
-4. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
+1. Enviar a branch `fase-5a-iac`, abrir o PR e o Oscar fazer o merge.
+2. **Fase 5b (cloud real):** Prowler (`cloud_audit` explícita, credenciais só leitura, nunca gravadas).
+   Precisa de uma conta de teste (AWS/Azure/GCP) — perguntar ao Oscar. Alternativa: Fase 6/7 antes.
+3. Análise de imagens Docker prontas (`trivy image`): definir a aprovação (nome da imagem local).
+4. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
+5. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
+6. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
    autenticados (ZAP/Schemathesis com login), testes de TLS (testssl.sh).
-5. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
+7. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
    um IPA real (o laboratório usa um IPA mínimo, sem binário Mach-O).
-6. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
+8. Opcional: SCA offline (`osv-scanner --offline-vulnerabilities` com banco local).
 
 ## Observações técnicas
 
@@ -142,6 +162,17 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
   `MOBSF_DOMAIN_MALWARE_SCAN=0` desliga a checagem de domínios. Análise do APK de laboratório
   leva ~45 s (a maior parte é o MobSF subir). As regras de código usam IDs do MASVS v1 (`MSTG-*`).
 - Containers do MobSF levam o rótulo `athos=mobsf` (`docker ps -a --filter label=athos=mobsf`).
+- Checkov 3.4.16 (imagem `bridgecrew/checkov:latest`, ~800 MB, licença Apache-2.0 no rótulo da imagem;
+  rótulo `athos=checkov` nos containers). A versão gratuita devolve `severity: null`. Sai com JSON
+  em lista quando há vários tipos (terraform, kubernetes, dockerfile) e em objeto quando há um só.
+  Não analisa docker-compose. `check_result.entity` copia o recurso inteiro (senhas incluídas).
+- Kubescape 4.0.23 via winget (`%LOCALAPPDATA%\Microsoft\WinGet\Packages\kubescape...`). Baixa os
+  controles do GitHub a cada execução (cache em `%USERPROFILE%\.kubescape`). O caminho do arquivo
+  vem em `resources[].source` relativo à raiz do repositório git (ou da pasta analisada).
+- Trivy config: `CauseMetadata.Code` copia as linhas do arquivo; recursos Kubernetes não têm nome
+  em `CauseMetadata.Resource` (só Terraform/CloudFormation).
+- No Git Bash, `docker run -v X:/src` precisa de `MSYS_NO_PATHCONV=1` (o Bash converte `/src`); pelo
+  Python (subprocess) não há esse problema.
 - OSV-Scanner: sai com 1 quando acha vulnerabilidades e com 128 (sem arquivo de saída) quando
   não há manifestos. Para `requirements.txt` ele resolve dependências indiretas pela internet.
 - OSV normaliza versões (`5.3` vira `5.3.0`); por isso a versão não entra no fingerprint de SCA.
@@ -203,3 +234,17 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Final: 192 testes (191 passaram, 1 pulado: execução real do Semgrep).
 - PR #6 aberto e com merge na `main` pelo Oscar (commit `a3b915d`); testes na `main`: 191
   passaram, 1 pulado. MEMORY.md atualizado via PR próprio (branch `memory-fase-4-merge`).
+- PR #7 (MEMORY.md da Fase 4) com merge; branches `fase-4-mobile` e `memory-fase-4-merge` apagadas
+  (local e remoto) a pedido do Oscar.
+- Oscar pediu explicação da Fase 5; decidiu dividir em 5a (IaC) e 5b (cloud real). Pediu: explicar
+  sempre (é iniciante em cibersegurança) e só ferramentas gratuitas (é um experimento).
+- Instalados com aprovação: imagem Docker do Checkov 3.4.16 e Kubescape 4.0.23 (winget).
+- Branch `fase-5a-iac`: operação `iac_scan` com Trivy config, Checkov (Docker sem rede), Kubescape
+  (`--keep-local`) e verificação embutida de docker-compose; catálogo de 43 verificações com
+  equivalências entre ferramentas; limpeza das saídas brutas; laboratório `vulnerable_infra`.
+- Achados no caminho: Checkov gratuito sem severidade; Trivy e Checkov copiavam a senha falsa na
+  saída bruta (linhas de código / recurso inteiro); Kubescape guarda manifestos e caminhos locais;
+  nenhuma das ferramentas analisa docker-compose.
+- Teste real no laboratório: 97 apontamentos brutos -> 55 achados (8 High) + 1 do Gitleaks; senhas
+  falsas ausentes de todos os arquivos gerados; nenhum container sobrando. ~17 s no total.
+- Final: 211 testes (210 passaram, 1 pulado: execução real do Semgrep).

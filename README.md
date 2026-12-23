@@ -7,10 +7,11 @@ O Claude é o **cérebro** (planeja, coordena, interpreta). As **ferramentas** f
 verificações técnicas. Toda execução segue o **modo Guided**: nada sensível roda sem
 autorização registrada.
 
-> Versão 0.4.0 — Fase 4 (Mobile). Disponível: inventário tecnológico, verificação e
-> instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE e
-> Bandit), dependências vulneráveis (OSV-Scanner e Trivy), verificação de manifestos Android/iOS
-> e, com aprovação explícita de uso único, testes dinâmicos (cabeçalhos HTTP, OWASP ZAP passivo
+> Versão 0.5.0 — Fase 5a (Infraestrutura como código). Disponível: inventário tecnológico,
+> verificação e instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE
+> e Bandit), dependências vulneráveis (OSV-Scanner e Trivy), verificação de manifestos Android/iOS,
+> análise de Dockerfile, docker-compose, Terraform e Kubernetes (Trivy, Checkov, Kubescape) e, com
+> aprovação explícita de uso único, testes dinâmicos (cabeçalhos HTTP, OWASP ZAP passivo
 > e Schemathesis) e análise estática de APK/IPA com o MobSF (Docker, sem rede). Relatório
 > Markdown e exportação SARIF.
 
@@ -24,6 +25,8 @@ plan (automático)  ->  você aprova  ->  run (escopo aprovado)  ->  Claude anal
 detect_stack                           gitleaks, semgrep, bandit   findings.json + report.md
 check_tools                            osv-scanner, trivy          findings.sarif
                                        manifestos mobile           audit-log.jsonl
+                                       trivy config, checkov,
+                                       kubescape, compose (IaC)
                                        normalização p/ schema
 
 aprovação explícita (uso único)  ->  run --operations dast,api_testing --target-url URL
@@ -57,12 +60,16 @@ instalação fica registrada em `reports/install-log.jsonl`. No Windows usa o wi
 | Trivy | `winget install AquaSecurity.Trivy` | apt/rpm/binário em trivy.dev |
 | OWASP ZAP (precisa de Java 17+) | `winget install ZAP.ZAP` | zaproxy.org/download |
 | Schemathesis | `pip install schemathesis` | `pip install schemathesis` |
+| Checkov (precisa do Docker) | `docker pull bridgecrew/checkov:latest` | idem (ou `pip install checkov`) |
+| Kubescape | `winget install kubescape.kubescape` | kubescape.io/docs/install-cli |
 | MobSF (precisa do Docker) | `docker pull opensecurity/mobile-security-framework-mobsf:latest` | idem |
 | JADX (uso manual) | `winget install Skylot.jadx` | github.com/skylot/jadx/releases |
 | Apktool (uso manual) | apktool.org/docs/install | apktool.org/docs/install |
 
-As verificações de cabeçalhos HTTP e de manifestos mobile são embutidas no Athos (não precisam
-de instalação). O MobSF já usa JADX e Apktool por dentro do container; os dois ficam no
+As verificações de cabeçalhos HTTP, de manifestos mobile e de docker-compose são embutidas no
+Athos (não precisam de instalação). Todas as ferramentas são gratuitas e open source; Checkov e
+Kubescape têm plataformas pagas (Prisma Cloud e ARMO) que o Athos **não** usa: sem cadastro, sem
+chave de API e sem envio de resultados. O MobSF já usa JADX e Apktool por dentro do container; os dois ficam no
 catálogo só para análise manual.
 
 ### Registrar como Skill do Claude Code
@@ -132,7 +139,7 @@ A pasta `reports/` é ignorada pelo git: relatórios de segurança não devem se
 | Operação | Aprovação |
 | --- | --- |
 | Identificar tecnologias, verificar ferramentas | automática |
-| SAST, segredos, dependências, IaC (leitura) | autorização inicial do projeto |
+| SAST, segredos, dependências, IaC (leitura de Docker/compose/Terraform/Kubernetes) | autorização inicial do projeto |
 | DAST e testes de API (sistema rodando) | aprovação explícita de uso único, com URL |
 | Análise de pacote mobile (APK/IPA, MobSF) | aprovação explícita de uso único, com arquivo + SHA-256 |
 | Cloud real | aprovação explícita (fases futuras) |
@@ -148,9 +155,10 @@ SKILL.md              instruções da Skill (carregamento progressivo das refer�
 config/               settings, catálogo de ferramentas, severidade, políticas, autorização
 schemas/              finding / audit / tool-result (JSON Schema 2020-12)
 scripts/              detect_stack, check_tools, install_tools, run_audit, normalize_results,
-                      generate_report, export_sarif, http_check, mobile_check, mobsf_scan
+                      generate_report, export_sarif, http_check, mobile_check, mobsf_scan,
+                      checkov_scan, compose_check
 modules/              adaptadores por especialidade (secrets, code_security, dependency_security,
-                      web_security, api_security, mobile_security)
+                      web_security, api_security, mobile_security, infrastructure_security)
 references/           OWASP Top 10:2025, OWASP API Top 10:2023, OWASP MASVS v2, CWE, CVSS
 templates/            modelo do relatório técnico
 tests/                Pytest com fixtures e saídas reais das ferramentas
@@ -165,7 +173,8 @@ python -m pytest
 Os testes de execução real rodam as ferramentas que estiverem instaladas e pulam as demais:
 Gitleaks + Semgrep (regras locais, sem internet), Gitleaks + Bandit (sem internet),
 OSV-Scanner + Trivy (**precisa de internet**: OSV.dev e banco do Trivy), ZAP, Schemathesis e
-MobSF (precisa do Docker rodando e da imagem; leva ~1 minuto).
+MobSF (precisa do Docker rodando e da imagem; leva ~1 minuto), e Trivy config + Checkov +
+Kubescape (Checkov sem rede; Trivy e Kubescape baixam as regras públicas, **precisa de internet**).
 
 Os testes web usam um **laboratório local** (`tests/fixtures/lab_server.py`): um servidor
 Python propositalmente inseguro que sobe em 127.0.0.1 só durante o teste. Para usá-lo à mão:
@@ -176,6 +185,9 @@ Os testes mobile usam apps de laboratório em `tests/fixtures/projects/vulnerabl
 Android SDK local (aapt2, d8, apksigner) e um JDK, sem Gradle e sem internet; sem SDK, o teste
 real do MobSF é pulado.
 
+Os testes de IaC usam `tests/fixtures/projects/vulnerable_infra`: Dockerfile, docker-compose,
+Terraform (AWS) e Kubernetes propositalmente inseguros, que só são lidos (nada é aplicado).
+
 ## Limitações
 
 - Auditoria automatizada e parcial; **não** é certificação de segurança.
@@ -185,8 +197,7 @@ real do MobSF é pulado.
   `config/settings.yaml` para o histórico.
 - SCA (OSV-Scanner e Trivy) aponta versões vulneráveis, não se a falha é alcançável pelo
   código. Precisa de internet e dos manifestos/lockfiles do projeto; sem lockfile, versões
-  exatas e dependências indiretas podem ficar de fora. Nesta fase o Trivy analisa só
-  dependências (containers e IaC chegam na Fase 5).
+  exatas e dependências indiretas podem ficar de fora.
 - Bandit cobre só Python, arquivo a arquivo.
 - DAST nesta fase é **passivo**: o ZAP só segue links (GET), sem enviar formulários e sem
   ataques; páginas atrás de login não são cobertas. A verificação de cabeçalhos não testa TLS.
@@ -194,11 +205,16 @@ real do MobSF é pulado.
 - Mobile: a verificação embutida lê o código-fonte (não o manifesto final mesclado pelo build). O
   MobSF faz só análise estática, sem rede e sem executar o app (sem emulador nem Frida); regras de
   código apontam classes decompiladas, e apps ofuscados podem ter decompilação incompleta.
+- IaC: as ferramentas leem os arquivos como estão escritos (variáveis e módulos remotos do
+  Terraform, valores do Helm e políticas do cluster podem mudar a realidade). O Checkov gratuito
+  não informa severidade (regras fora do catálogo do Athos ficam Low). Nenhuma conta de cloud nem
+  cluster rodando é auditado nesta versão (Prowler fica para a Fase 5b). Imagens Docker prontas
+  ainda não são analisadas.
 
 ## Roadmap
 
-1. Fundação · 2. Ferramentas e execução · 3. Web e APIs · 4. **Mobile** (esta versão: manifestos e
-MobSF estático) · 5. Infraestrutura e Cloud · 6. Produção e Runtime · 7. Inteligência e relatórios ·
+1. Fundação · 2. Ferramentas e execução · 3. Web e APIs · 4. Mobile · 5. Infraestrutura e Cloud
+(**5a nesta versão**: IaC; 5b: cloud real com Prowler) · 6. Produção e Runtime · 7. Inteligência e relatórios ·
 8. Validação final.
 
 ## Licença

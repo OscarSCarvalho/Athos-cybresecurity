@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: athos-lab
+  labels:
+    app: athos-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: athos-lab
+  template:
+    metadata:
+      labels:
+        app: athos-lab
+    spec:
+      hostNetwork: true
+      containers:
+        - name: app
+          image: athos/lab:latest
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          volumeMounts:
+            - name: host
+              mountPath: /host
+      volumes:
+        - name: host
+          hostPath:
+            path: /
