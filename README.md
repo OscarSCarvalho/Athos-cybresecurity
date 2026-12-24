@@ -7,7 +7,8 @@ O Claude é o **cérebro** (planeja, coordena, interpreta). As **ferramentas** f
 verificações técnicas. Toda execução segue o **modo Guided**: nada sensível roda sem
 autorização registrada.
 
-> Versão 0.9.0 — Fase 8a (validação contra o OWASP Juice Shop). Disponível: inventário tecnológico, verificação e
+> Versão 0.10.0 — Fase 8 (validação final). Critérios da v1.0 em
+> [`docs/CRITERIOS_V1.md`](docs/CRITERIOS_V1.md). Disponível: inventário tecnológico, verificação e
 > instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE pelo Docker
 > e Bandit), dependências vulneráveis (OSV-Scanner e Trivy), verificação de manifestos Android/iOS,
 > análise de Dockerfile, docker-compose, Terraform e Kubernetes (Trivy, Checkov, Kubescape) e, com
@@ -198,7 +199,8 @@ modules/              adaptadores por especialidade (secrets, code_security, dep
                       cloud_security)
 references/           OWASP Top 10:2025, OWASP API Top 10:2023, OWASP MASVS v2, CWE, CVSS
 templates/            modelo do relatório técnico
-tests/                Pytest com fixtures e saídas reais das ferramentas
+tests/                Pytest com fixtures e saídas reais das ferramentas; tests/security/ tenta
+                      burlar o modo Guided e lê arquivos hostis
 ```
 
 ## Testes
@@ -227,6 +229,8 @@ Terraform (AWS) e Kubernetes propositalmente inseguros, que só são lidos (nada
 
 ## Limitações
 
+Lista completa em [`docs/LIMITACOES.md`](docs/LIMITACOES.md); segurança do próprio Athos em
+[`docs/SEGURANCA.md`](docs/SEGURANCA.md).
 Medidas contra o OWASP Juice Shop em [`docs/VALIDACAO.md`](docs/VALIDACAO.md): o Athos encontrou na
 linha 26% dos trechos de código vulneráveis marcados (a maioria dos demais são falhas de lógica e
 de controle de acesso) e as bibliotecas vulneráveis de propósito.

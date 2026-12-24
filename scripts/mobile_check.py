@@ -35,6 +35,14 @@ _GRADLE_ID_RE = re.compile(r"""\b(applicationId|namespace)\s*[=(]?\s*["']([\w.]+
 _GRADLE_MIN_SDK_RE = re.compile(r"\bminSdk(?:Version)?\s*[=(]?\s*(\d+)")
 
 
+def _parse_xml(text: str) -> ET.Element:
+    """XML do projeto auditado (conteúdo que não controlamos). Manifestos legítimos não declaram
+    entidades; recusá-las evita o "billion laughs" e entidades externas (XXE)."""
+    if "<!ENTITY" in text.upper():
+        raise ET.ParseError("XML com declaração de entidade recusado")
+    return ET.fromstring(text)
+
+
 def _read(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8", errors="ignore")
@@ -66,7 +74,7 @@ class Checker:
     def android(self, manifest: Path) -> None:
         text = _read(manifest)
         try:
-            root = ET.fromstring(text)
+            root = _parse_xml(text)
         except ET.ParseError:
             return
         if root.tag != "manifest":
@@ -138,7 +146,7 @@ class Checker:
     def network_config(self, path: Path, app_id: str | None) -> None:
         text = _read(path)
         try:
-            root = ET.fromstring(text)
+            root = _parse_xml(text)
         except ET.ParseError:
             return
         self.files.append({"file": relative_to(path, self.target), "platform": "android", "app_id": app_id})
@@ -155,8 +163,10 @@ class Checker:
     # ------------------------------------------------------------------ #
     def ios(self, path: Path) -> None:
         try:
-            with open(path, "rb") as fh:
-                data = plistlib.load(fh)
+            raw = path.read_bytes()
+            if b"<!ENTITY" in raw.upper():            # mesma proteção do _parse_xml
+                return
+            data = plistlib.loads(raw)
         except (OSError, plistlib.InvalidFileException, ValueError, ET.ParseError):
             return
         if not isinstance(data, dict) or not ("CFBundleIdentifier" in data or "NSAppTransportSecurity" in data):

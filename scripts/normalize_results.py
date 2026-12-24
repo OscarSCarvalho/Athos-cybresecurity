@@ -24,7 +24,11 @@ def get_adapter(tool: str, tools_cfg: dict | None = None) -> ModuleType:
     cfg = tools_cfg.get("tools", {}).get(tool)
     if not cfg or not cfg.get("implemented") or not cfg.get("module"):
         raise ValueError(f"Ferramenta sem adaptador implementado: {tool}")
-    return importlib.import_module(cfg["module"])
+    module = str(cfg["module"])
+    # Só adaptadores do próprio engine: a configuração não pode carregar um módulo qualquer.
+    if not module.startswith("modules.") or not all(part.isidentifier() for part in module.split(".")):
+        raise ValueError(f"Módulo de adaptador inválido para {tool}: {module}")
+    return importlib.import_module(module)
 
 
 def normalize(tool: str, raw, target: Path, severity_cfg: dict | None = None,
