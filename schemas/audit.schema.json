@@ -40,6 +40,7 @@
         "total": {"type": "integer"},
         "by_severity": {"type": "object", "additionalProperties": {"type": "integer"}},
         "multiple_tools": {"type": "integer"},
+        "triaged": {"type": "integer", "description": "Grupos triados como falso positivo ou risco aceito (fora do total)."},
         "groups": {
           "type": "array",
           "items": {
@@ -81,6 +82,52 @@
           "finding_ids": {"type": "array", "items": {"type": "string"}},
           "cves": {"type": "array", "items": {"type": "string"}}
         }
+      }
+    },
+    "triage": {
+      "type": "object",
+      "description": "Resumo da triagem aplicada (scripts/triage.py).",
+      "required": ["file", "decisions", "applied"],
+      "properties": {
+        "file": {"type": "string"},
+        "decisions": {"type": "integer"},
+        "applied": {"type": "integer"},
+        "false_positive": {"type": "integer"},
+        "confirmed": {"type": "integer"},
+        "accepted_risk": {"type": "integer"},
+        "expired": {"type": "array", "items": {"type": "object"}},
+        "unmatched": {"type": "integer"}
+      }
+    },
+    "retest": {
+      "type": "object",
+      "description": "Comparação com uma auditoria anterior (scripts/retest.py).",
+      "required": ["baseline_id", "counts", "fixed", "still_open", "new", "not_verified"],
+      "properties": {
+        "baseline_id": {"type": "string"},
+        "baseline_created_at": {"type": ["string", "null"]},
+        "counts": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "fixed": {"type": "array", "items": {"$ref": "#/$defs/retest_item"}},
+        "still_open": {"type": "array", "items": {"$ref": "#/$defs/retest_item"}},
+        "new": {"type": "array", "items": {"$ref": "#/$defs/retest_item"}},
+        "not_verified": {"type": "array", "items": {"$ref": "#/$defs/retest_item"}}
+      }
+    }
+  },
+  "$defs": {
+    "retest_item": {
+      "type": "object",
+      "required": ["title", "severity", "tool"],
+      "properties": {
+        "id": {"type": ["string", "null"]},
+        "previous_id": {"type": ["string", "null"]},
+        "title": {"type": "string"},
+        "severity": {"enum": ["Critical", "High", "Medium", "Low", "Informational"]},
+        "category": {"type": "string"},
+        "tool": {"type": "string"},
+        "location": {"type": "string"},
+        "status": {"type": "string"},
+        "tool_in_baseline": {"type": "boolean"}
       }
     }
   }

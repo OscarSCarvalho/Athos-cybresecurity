@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -37,13 +36,14 @@ from scripts.authorization import (AuthorizationError, check_explicit, check_exp
                                    resolve_target_file, url_in_scope)
 from scripts.check_tools import check_tool, environment_info, tool_env  # noqa: E402
 from scripts.common import (ENGINE_ROOT, AuditLogger, load_config, redact, relative_to,  # noqa: E402
-                            utc_now, validate, write_json)
+                            slug, utc_now, validate, write_json)
 from scripts.detect_stack import detect_stack, recommend_tools  # noqa: E402
 from scripts.export_sarif import to_sarif  # noqa: E402
 from scripts.correlate import correlate, summarize_groups  # noqa: E402
 from scripts.generate_report import write_reports  # noqa: E402
 from scripts.normalize_results import dedupe, get_adapter, sort_findings, summarize  # noqa: E402
 from scripts.remediation import build_actions  # noqa: E402
+from scripts import retest as retest_mod, triage as triage_mod  # noqa: E402
 
 BASE_LIMITATIONS = [
     "Auditoria automatizada e parcial: cobre apenas as operações listadas no escopo.",
@@ -99,10 +99,6 @@ def default_runner(cmd: list[str], timeout: int) -> tuple[int, str]:
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False,
                           env=tool_env())
     return proc.returncode, proc.stderr or ""
-
-
-def _slug(text: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()[:40] or "projeto"
 
 
 # --------------------------------------------------------------------------- #
@@ -206,13 +202,16 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
               output_dir: Path | None = None, runner: Runner = default_runner,
               target_url: str | None = None, auth_path: Path | None = None,
               target_file: str | Path | None = None, cloud_profile: str | None = None,
-              cloud_account_of: Callable[[str], str] | None = None) -> Path:
+              cloud_account_of: Callable[[str], str] | None = None,
+              baseline: Path | None = None, triage_path: Path | None = None) -> Path:
     """Executa a auditoria autorizada e devolve a pasta com findings.json e report.md.
 
     `auth_path` é o arquivo de autorização: nele a aprovação explícita usada é marcada (used_at).
     `target_file` é o pacote (APK/IPA) da operação mobile_reversing, relativo ao projeto ou absoluto.
     `cloud_profile` é o perfil da AWS CLI da operação cloud_audit; antes de rodar, o engine confirma
     (`cloud_account_of`, padrão: aws sts get-caller-identity) que ele aponta para a conta aprovada.
+    `baseline` é o findings.json (ou a pasta) de uma auditoria anterior do projeto: gera o reteste.
+    `triage_path` é o arquivo de triagem (padrão: <reports>/triage/<projeto>.yaml).
     """
     target = Path(target).resolve()
     settings = load_config("settings")
@@ -252,10 +251,20 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
     url_ops = set(approvals) - file_ops - cloud_ops
     cloud = _cloud_scope(approvals[min(cloud_ops)]) if cloud_ops else None
     package = resolve_target_file(target, target_file) if file_ops else None
+    # Reteste e triagem são lidos e validados antes de executar qualquer ferramenta.
+    previous = retest_mod.load_baseline(baseline, target) if baseline else None
+    reports_base = output_dir or ENGINE_ROOT / settings["paths"]["reports_dir"]
+    triage_path = Path(triage_path) if triage_path else triage_mod.default_path(target, reports_base)
+    decisions = triage_mod.load(triage_path)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    audit_id = f"{stamp}-{_slug(target.name)}"
-    out_dir = (output_dir or ENGINE_ROOT / settings["paths"]["reports_dir"]) / audit_id
+    audit_id = f"{stamp}-{slug(target.name)}"
+    # Duas auditorias no mesmo segundo não podem dividir a pasta: a segunda leria a saída bruta da primeira.
+    n = 1
+    while (reports_base / audit_id).exists():
+        n += 1
+        audit_id = f"{stamp}-{slug(target.name)}-{n}"
+    out_dir = reports_base / audit_id
     raw_dir = out_dir / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     log = AuditLogger(out_dir / "audit-log.jsonl")
@@ -331,6 +340,8 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
 
     findings = sort_findings(dedupe(findings))
     groups = correlate(findings)
+    triage = triage_mod.apply(findings, groups, decisions) if decisions else None
+    active = {f["id"] for f in findings if triage_mod.is_active(f)}
     cloud_ran = any(r["operation"] == "cloud_audit" and r["status"] == "success" for r in tool_results)
     audit = {
         "audit_id": audit_id,
@@ -352,8 +363,8 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         "tool_results": tool_results,
         "findings": findings,
         "summary": summarize(findings),
-        "correlation": {**summarize_groups(groups), "groups": groups},
-        "remediation": build_actions(findings, groups),
+        "correlation": {**summarize_groups(groups, active), "groups": groups},
+        "remediation": build_actions([f for f in findings if f["id"] in active], groups),
         "limitations": BASE_LIMITATIONS
         + ([NO_CLUSTER, _cloud_limitation(cloud)] if cloud_ran else [NO_CLOUD])
         + ([] if url_ops else [NO_DYNAMIC])
@@ -363,6 +374,12 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         + [TOOL_LIMITATIONS[r["tool"]] for r in tool_results
            if r["status"] == "success" and r["tool"] in TOOL_LIMITATIONS],
     }
+    if triage is not None:
+        audit["triage"] = {"file": triage_path.name, **triage}
+        log.log("triage_applied", file=triage_path.name, applied=triage["applied"])
+    if previous is not None:
+        audit["retest"] = retest_mod.compare(previous, findings, tool_results)
+        log.log("retest", baseline=previous["audit_id"], **audit["retest"]["counts"])
     validate(audit, "audit")
     write_json(out_dir / "findings.json", audit)
     write_json(out_dir / "findings.sarif", to_sarif(audit))
@@ -386,6 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--target-url", help="URL do alvo para dast/api_testing (precisa de aprovação explícita)")
     p_run.add_argument("--target-file", help="APK/IPA para mobile_reversing (precisa de aprovação explícita)")
     p_run.add_argument("--cloud-profile", help="perfil da AWS CLI para cloud_audit (precisa de aprovação explícita)")
+    p_run.add_argument("--baseline", type=Path, help="findings.json (ou pasta) de uma auditoria anterior: reteste")
+    p_run.add_argument("--triage", type=Path, help="arquivo de triagem (padrão: reports/triage/<projeto>.yaml)")
     args = parser.parse_args(argv)
 
     if args.command == "plan":
@@ -398,15 +417,26 @@ def main(argv: list[str] | None = None) -> int:
         ops = [o.strip() for o in args.operations.split(",")] if args.operations else None
         out_dir = run_audit(args.target, auth, ops, args.output_dir, target_url=args.target_url,
                             auth_path=args.authorization, target_file=args.target_file,
-                            cloud_profile=args.cloud_profile)
+                            cloud_profile=args.cloud_profile, baseline=args.baseline, triage_path=args.triage)
     except AuthorizationError as exc:
         print(f"BLOQUEADO pelo modo Guided: {exc}", file=sys.stderr)
+        return 2
+    except (retest_mod.RetestError, triage_mod.TriageError) as exc:
+        print(f"ERRO: {exc}", file=sys.stderr)
         return 2
     audit = json.loads((out_dir / "findings.json").read_text(encoding="utf-8"))
     print(f"Auditoria concluída: {out_dir}")
     print(f"Achados: {audit['summary']['total']} " + json.dumps(audit["summary"]["by_severity"]))
     for r in audit["tool_results"]:
         print(f"  {r['tool']}: {r['status']}" + (f" ({r['error']})" if r["error"] else ""))
+    if "triage" in audit:
+        t = audit["triage"]
+        print(f"Triagem: {t['applied']} decisão(ões) aplicada(s) "
+              f"({t['false_positive']} falso positivo, {t['accepted_risk']} risco aceito, {t['confirmed']} confirmado)")
+    if "retest" in audit:
+        c = audit["retest"]["counts"]
+        print(f"Reteste x {audit['retest']['baseline_id']}: {c['fixed']} corrigido(s), {c['still_open']} "
+              f"continua(m), {c['new']} novo(s), {c['not_verified']} não verificado(s)")
     return 0
 
 

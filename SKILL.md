@@ -175,7 +175,31 @@ de prioridade e as limitações. Aponte o `executive.md` para quem não é técn
 `remediation-plan.md` para quem vai corrigir e o `report.md` como relatório técnico completo.
 Os três podem ser gerados de novo a partir do `findings.json` com
 `python scripts/generate_report.py reports/<auditoria>/findings.json`.
-Ofereça reteste após as correções (rodar `run` de novo e comparar os IDs/fingerprints).
+
+### 7. Triagem (decisões do responsável)
+Depois de analisar as evidências, **sugira** a decisão para cada problema (grupo da correlação):
+falso positivo, confirmado ou risco aceito, com o motivo em uma frase. **Quem decide é o
+usuário**: só registre a decisão depois que ele concordar, com o nome dele em `--by`:
+```bash
+python scripts/triage.py list reports/<auditoria>/findings.json        # problemas e decisões
+python scripts/triage.py add reports/<auditoria>/findings.json --id <ID> \
+  --status false_positive|confirmed|accepted_risk --reason "<motivo>" --by "<nome>" [--expires AAAA-MM-DD]
+python scripts/triage.py apply reports/<auditoria>/findings.json       # refaz os relatórios
+```
+As decisões ficam em `reports/triage/<projeto>.yaml` (fora do git) e valem para as próximas
+auditorias. Falso positivo e risco aceito saem da contagem e do plano de ações, mas continuam
+listados no relatório técnico. Sugira `--expires` para risco aceito. Nunca registre uma decisão
+por conta própria nem para esconder achado incômodo.
+
+### 8. Reteste
+Depois das correções, ofereça o reteste com o mesmo escopo (nova autorização se as operações
+forem explícitas) e a auditoria anterior como referência:
+```bash
+python scripts/run_audit.py run "<pasta>" --authorization ... --baseline reports/<auditoria-anterior>
+```
+O `retest.md` mostra corrigidos, continuam, novos e não verificados. "Corrigido" só quando a
+ferramenta que achou rodou com sucesso; se ela não rodou, o achado fica "não verificado".
+Antes de comemorar um "corrigido", confira se a correção é real (e não um arquivo removido).
 
 ## Referências (carregue só quando precisar)
 

@@ -122,3 +122,68 @@ def test_cli_gera_os_tres_relatorios(vulnerable_app, tmp_path):
     findings.write_text(json.dumps(_code_audit(vulnerable_app)), encoding="utf-8")
     assert gr.main([str(findings)]) == 0
     assert {p.name for p in tmp_path.glob("*.md")} == {"report.md", "executive.md", "remediation-plan.md"}
+
+
+# --------------------------------------------------------------------------- #
+# Fase 7b: triagem e reteste nos relatórios
+# --------------------------------------------------------------------------- #
+from datetime import date  # noqa: E402
+
+from scripts import triage as tr  # noqa: E402
+from scripts.correlate import correlate  # noqa: E402
+
+
+def _triaged_audit(target):
+    audit = _code_audit(target)
+    findings = audit["findings"]
+    groups = correlate(findings)
+    secret = next(f for f in findings if f["tool"]["name"] == "gitleaks")
+    b404 = next(f for f in findings if f["tool"]["rule_id"] == "B404")
+    entries = [{"fingerprint": secret["fingerprint"], "status": "accepted_risk", "reason": "chave de teste",
+                "decided_by": "Oscar", "decided_at": "2026-12-24", "expires_at": "2027-01-31"},
+               {"fingerprint": b404["fingerprint"], "status": "false_positive", "reason": "só o import",
+                "decided_by": "Oscar", "decided_at": "2026-12-24"},
+               {"fingerprint": "x", "tool": "bandit", "rule_id": "B999", "file": "app.py", "title": "Antiga",
+                "status": "accepted_risk", "reason": "r", "decided_by": "Oscar", "expires_at": "2026-01-01"}]
+    audit["triage"] = {"file": "vapp.yaml", **tr.apply(findings, groups, entries, date(2026, 12, 24))}
+    return audit
+
+
+def test_tecnico_separa_triados(vulnerable_app):
+    md = render(_triaged_audit(vulnerable_app))
+    triados = md.split("## 5. Achados triados")[1].split("## 6.")[0]
+    assert "risco aceito por Oscar em 2026-12-24: chave de teste (vale até 2027-01-31)" in triados
+    assert "falso positivo por Oscar" in triados
+    assert "Decisões vencidas (revisar)" in triados
+    achados = md.split("## 4. Achados")[1].split("## 5.")[0]
+    assert "B404" not in achados and "gitleaks" not in achados
+    assert "| **Total** | **3** | **7** |" in md
+    assert "2 problema(s) triados" in md
+
+
+def test_executivo_ignora_triados_no_nivel_de_risco(vulnerable_app):
+    md = gr.render_executive(_triaged_audit(vulnerable_app))
+    assert "🟠 Alto" in md                       # o segredo foi aceito como risco: não puxa para Crítico
+    assert "Segredos expostos" not in md.split("## 2.")[1].split("## 3.")[0]
+    assert "Outros 2 problema(s) foram analisados pela equipe" in md
+    assert "1 decisão(ões) de triagem venceram" in md
+    plan = gr.render_remediation(_triaged_audit(vulnerable_app))
+    assert "Revogar e trocar a credencial" not in plan and "B404" not in plan
+
+
+def test_relatorio_de_reteste(vulnerable_app, tmp_path):
+    from scripts.retest import compare
+
+    audit = _code_audit(vulnerable_app, [{"tool": "semgrep", "status": "success", "operation": "sast"}])
+    baseline = {**audit, "audit_id": "20261223-000000-vapp", "created_at": "2026-12-23T08:00:00+00:00"}
+    current = [f for f in audit["findings"] if f["tool"]["name"] != "semgrep"]
+    audit["retest"] = compare(baseline, current, audit["tool_results"])
+    md = gr.render_retest(audit)
+    assert "`20261223-000000-vapp` (2026-12-23 08:00 UTC)" in md
+    assert f"| ✅ Corrigidos | {audit['retest']['counts']['fixed']} |" in md and audit["retest"]["counts"]["fixed"] == 2
+    assert "Nenhum achado novo." in md
+    assert "$" not in md
+    assert "Reteste** em relação à auditoria de 2026-12-23 08:00 UTC" in gr.render_executive(audit)
+    assert "retest.md" in render(audit)
+    paths = gr.write_reports(audit, tmp_path)
+    assert paths["retest"].name == "retest.md" and paths["retest"].exists()

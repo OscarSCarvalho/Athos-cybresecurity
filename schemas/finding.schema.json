@@ -48,7 +48,21 @@
         "rule_id": {"type": ["string", "null"]}
       }
     },
-    "status": {"type": "string", "enum": ["Open", "Confirmed", "False Positive", "Fixed", "Retested"]},
+    "status": {"type": "string", "enum": ["Open", "Confirmed", "False Positive", "Accepted Risk", "Fixed", "Retested"]},
+    "triage": {
+      "type": ["object", "null"],
+      "description": "Decisão humana registrada em reports/triage/<projeto>.yaml (scripts/triage.py).",
+      "required": ["decision", "reason", "decided_by"],
+      "additionalProperties": false,
+      "properties": {
+        "decision": {"enum": ["false_positive", "confirmed", "accepted_risk"]},
+        "reason": {"type": "string"},
+        "decided_by": {"type": "string"},
+        "decided_at": {"type": ["string", "null"]},
+        "expires_at": {"type": ["string", "null"]},
+        "inherited_from": {"type": ["string", "null"], "description": "Achado do mesmo grupo de onde veio a decisão."}
+      }
+    },
     "verification": {
       "type": "string",
       "enum": ["detected", "confirmed", "unconfirmed"],

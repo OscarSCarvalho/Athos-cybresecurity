@@ -7,14 +7,14 @@ O Claude é o **cérebro** (planeja, coordena, interpreta). As **ferramentas** f
 verificações técnicas. Toda execução segue o **modo Guided**: nada sensível roda sem
 autorização registrada.
 
-> Versão 0.7.0 — Fase 7a (relatórios). Disponível: inventário tecnológico, verificação e
+> Versão 0.8.0 — Fase 7 (inteligência e relatórios). Disponível: inventário tecnológico, verificação e
 > instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE pelo Docker
 > e Bandit), dependências vulneráveis (OSV-Scanner e Trivy), verificação de manifestos Android/iOS,
 > análise de Dockerfile, docker-compose, Terraform e Kubernetes (Trivy, Checkov, Kubescape) e, com
 > aprovação explícita de uso único, testes dinâmicos (cabeçalhos HTTP, OWASP ZAP passivo e
 > Schemathesis), análise estática de APK/IPA com o MobSF (Docker, sem rede) e auditoria de conta
 > AWS com o Prowler (somente leitura). Correlação de achados repetidos, relatório técnico,
-> relatório executivo, plano de remediação e exportação SARIF.
+> relatório executivo, plano de remediação, triagem de falsos positivos, reteste e exportação SARIF.
 
 > **Retomando o trabalho?** Leia o [`MEMORY.md`](MEMORY.md) (onde paramos e próximos passos).
 > O plano completo está em [`docs/PLANO_OFICIAL.md`](docs/PLANO_OFICIAL.md).
@@ -143,12 +143,31 @@ Resultado em `reports/<data>-<projeto>/`:
 | `report.md` | Relatório técnico, com os apontamentos repetidos agrupados (correlação) |
 | `executive.md` | Relatório executivo: nível de risco, principais riscos em linguagem simples, o que fazer primeiro |
 | `remediation-plan.md` | Plano de remediação: ações (P1 a P4) que resolvem os achados, por prioridade |
+| `retest.md` | Só no reteste (`--baseline`): corrigidos, continuam, novos e não verificados |
 | `findings.json` | Auditoria completa no formato `schemas/audit.schema.json` (com `correlation` e `remediation`) |
 | `findings.sarif` | Os mesmos achados em SARIF 2.1.0 (VS Code, GitHub Code Scanning) |
 | `raw/` | Saídas originais das ferramentas (segredos mascarados, trechos de código do Bandit removidos) |
 | `audit-log.jsonl` | Registro de cada operação executada |
 
 A pasta `reports/` é ignorada pelo git: relatórios de segurança não devem ser versionados.
+
+### Triagem e reteste
+
+```bash
+# 1. registrar decisões (motivo e nome obrigatórios); ficam em reports/triage/<projeto>.yaml
+python scripts/triage.py list  reports/<auditoria>/findings.json
+python scripts/triage.py add   reports/<auditoria>/findings.json --id ATH-BD-xxxx \
+    --status false_positive --reason "só o import do módulo" --by "Oscar"
+python scripts/triage.py apply reports/<auditoria>/findings.json   # refaz os relatórios
+# 2. depois de corrigir: reteste comparando com a auditoria anterior
+python scripts/run_audit.py run <pasta> --authorization ... --baseline reports/<auditoria>
+```
+
+Falso positivo e risco aceito saem da contagem e do plano de ações, mas ficam listados no
+relatório técnico. A decisão sobre um problema vale para todos os apontamentos do grupo e para
+as próximas auditorias, mesmo que a linha mude (casamento por ferramenta + regra + arquivo,
+só quando não há ambiguidade). No reteste, um achado só é "corrigido" se a ferramenta que o
+encontrou rodou com sucesso; senão fica "não verificado".
 
 ## Modo Guided
 
@@ -173,7 +192,7 @@ schemas/              finding / audit / tool-result (JSON Schema 2020-12)
 scripts/              detect_stack, check_tools, install_tools, run_audit, normalize_results,
                       generate_report, export_sarif, http_check, mobile_check, mobsf_scan,
                       checkov_scan, compose_check, semgrep_scan, prowler_scan, correlate,
-                      remediation
+                      remediation, matching, triage, retest
 modules/              adaptadores por especialidade (secrets, code_security, dependency_security,
                       web_security, api_security, mobile_security, infrastructure_security,
                       cloud_security)

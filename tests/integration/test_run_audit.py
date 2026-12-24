@@ -235,3 +235,88 @@ def test_execucao_real_sca(tmp_path):
         "osv-scanner": "success", "trivy": "success"}
     assert "CVE-2020-1747" in {f["cve"] for f in audit["findings"]}
     assert len({f["fingerprint"] for f in audit["findings"]}) == len(audit["findings"])
+
+
+# --------------------------------------------------------------------------- #
+# Fase 7b: triagem e reteste no fluxo completo
+# --------------------------------------------------------------------------- #
+def test_triagem_e_reteste_no_fluxo_completo(vulnerable_app, valid_auth, tools_installed, tmp_path):
+    import yaml
+
+    reports = tmp_path / "reports"
+    first = ra.run_audit(vulnerable_app, valid_auth, output_dir=reports, runner=make_runner(vulnerable_app, []))
+    a1 = json.loads((first / "findings.json").read_text(encoding="utf-8"))
+    assert "triage" not in a1 and "retest" not in a1
+    b404 = next(f for f in a1["findings"] if f["tool"]["rule_id"] == "B404")
+
+    # O responsável registra uma decisão no arquivo padrão do projeto (reports/triage/vapp.yaml)
+    (reports / "triage").mkdir()
+    (reports / "triage" / "vapp.yaml").write_text(yaml.safe_dump({"decisions": [
+        {"fingerprint": b404["fingerprint"], "tool": "bandit", "rule_id": "B404", "file": "app.py",
+         "status": "false_positive", "reason": "só o import", "decided_by": "Responsável de Teste"}]}), encoding="utf-8")
+
+    # Reteste: o Semgrep agora falha; os achados dele ficam "não verificados", não "corrigidos"
+    def runner(cmd, timeout):
+        if tool_of(cmd) == "semgrep":
+            return 2, "falhou"
+        return make_runner(vulnerable_app, [])(cmd, timeout)
+    second = ra.run_audit(vulnerable_app, valid_auth, output_dir=reports, runner=runner, baseline=first)
+    a2 = json.loads((second / "findings.json").read_text(encoding="utf-8"))
+    assert a2["triage"]["applied"] == 1 and a2["triage"]["false_positive"] == 1
+    assert next(f for f in a2["findings"] if f["tool"]["rule_id"] == "B404")["status"] == "False Positive"
+    assert all(b404["fingerprint"] != f["fingerprint"] for a in a2["remediation"] for f in a2["findings"]
+               if f["id"] in a["finding_ids"])
+    counts = a2["retest"]["counts"]
+    semgrep_before = sum(1 for f in a1["findings"] if f["tool"]["name"] == "semgrep")
+    assert counts["not_verified"] == semgrep_before and counts["fixed"] == 0 and counts["new"] == 0
+    assert counts["still_open"] == len(a1["findings"]) - semgrep_before
+    assert (second / "retest.md").exists()
+    log = (second / "audit-log.jsonl").read_text(encoding="utf-8")
+    assert '"event": "triage_applied"' in log and '"event": "retest"' in log
+    for file in second.rglob("*"):
+        if file.is_file():
+            assert SECRET not in file.read_text(encoding="utf-8"), file
+
+
+def test_reteste_ou_triagem_invalidos_param_antes_de_executar(vulnerable_app, valid_auth, tools_installed, tmp_path):
+    from scripts.retest import RetestError
+    from scripts.triage import TriageError
+
+    calls = []
+    with pytest.raises(RetestError):
+        ra.run_audit(vulnerable_app, valid_auth, output_dir=tmp_path, runner=make_runner(vulnerable_app, calls),
+                     baseline=tmp_path / "nao-existe")
+    bad = tmp_path / "triagem.yaml"
+    bad.write_text("decisions:\n  - {status: ignorar}\n", encoding="utf-8")
+    with pytest.raises(TriageError):
+        ra.run_audit(vulnerable_app, valid_auth, output_dir=tmp_path, runner=make_runner(vulnerable_app, calls),
+                     triage_path=bad)
+    assert calls == [] and not list(tmp_path.glob("*-vapp"))
+
+
+def test_cli_reteste_invalido_retorna_2(vulnerable_app, tmp_path, capsys):
+    import yaml
+
+    auth = tmp_path / "auth.yaml"
+    auth.write_text(yaml.safe_dump({"authorized": True, "project": {"name": "vapp", "target_path": str(vulnerable_app)},
+                                    "approved_by": "Teste", "approved_at": "2026-12-24",
+                                    "operations": ["sast", "secrets_scan", "dependency_scan"]}), encoding="utf-8")
+    code = ra.main(["run", str(vulnerable_app), "--authorization", str(auth), "--output-dir", str(tmp_path),
+                    "--baseline", str(tmp_path / "nada")])
+    assert code == 2 and "ERRO:" in capsys.readouterr().err
+
+
+def test_duas_auditorias_no_mesmo_segundo_nao_dividem_a_pasta(vulnerable_app, valid_auth, tools_installed,
+                                                              tmp_path, monkeypatch):
+    from datetime import datetime as real_datetime
+
+    class Frozen(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return real_datetime(2026, 12, 24, 12, 0, 0, tzinfo=tz)
+    monkeypatch.setattr(ra, "datetime", Frozen)
+    first = ra.run_audit(vulnerable_app, valid_auth, output_dir=tmp_path, runner=make_runner(vulnerable_app, []))
+    second = ra.run_audit(vulnerable_app, valid_auth, output_dir=tmp_path, runner=lambda c, t: (2, "falhou"))
+    assert first.name == "20261224-120000-vapp" and second.name == "20261224-120000-vapp-2"
+    a2 = json.loads((second / "findings.json").read_text(encoding="utf-8"))
+    assert {r["status"] for r in a2["tool_results"]} == {"failed"}       # não leu a saída da primeira
