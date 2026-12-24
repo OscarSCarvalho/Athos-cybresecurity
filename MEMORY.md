@@ -21,10 +21,9 @@ humana registrada.
 
 ## Onde paramos
 
-**2026-12-24: Fase 7a (relatórios) concluída na branch `fase-7a-relatorios`, versão 0.7.0.**
-Correlação de achados repetidos, relatório executivo e plano de remediação; 272 testes, nenhum
-pulado. Fase 7 dividida (decisão do Oscar): 7a = relatórios; 7b = triagem de falsos positivos +
-reteste. Antes, no mesmo dia: Semgrep pelo Docker (0.6.1, PR #12 com merge, commit `567e63f`).
+**2026-12-24: Fase 7 concluída (versão 0.8.0).** 7a (correlação, executivo, remediação) com merge
+no PR #13 (commit `911a1e6`); 7b (triagem de falsos positivos + reteste) na branch
+`fase-7b-triagem-reteste`. Antes, no mesmo dia: Semgrep pelo Docker (0.6.1, PR #12).
 
 **Fase 5b (cloud real com Prowler) concluída em 2026-12-23, versão 0.6.0.** Merge do PR #10
 (branch `fase-5b-cloud`) na `main` feito pelo Oscar em 2026-12-23 (commit `9a1e7a7`).
@@ -40,7 +39,8 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 - [x] Branch `fase-5b-cloud` enviada e PR #10 com merge na `main`.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 - [x] Branch `semgrep-docker` enviada e PR #12 com merge na `main` (2026-12-24).
-- [ ] Branch `fase-7a-relatorios`: enviar e abrir PR (aguardando o Oscar).
+- [x] Branch `fase-7a-relatorios` enviada e PR #13 com merge na `main` (2026-12-24).
+- [ ] Branch `fase-7b-triagem-reteste`: enviar e abrir PR (aguardando o Oscar).
 
 ## Status por fase
 
@@ -53,8 +53,8 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | 5a. Infra como código | ✅ Concluída (2026-12-23, PR #8) | Trivy config, Checkov (Docker), Kubescape, docker-compose (embutida) |
 | 5b. Cloud real | ✅ Concluída (2026-12-23, PR #10) | Prowler 5.55.0 (Docker), `cloud_audit` explícita por conta, conferência da conta antes do scan |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
-| 7a. Relatórios | ✅ Concluída (2026-12-24, branch `fase-7a-relatorios`) | Correlação, relatório executivo, plano de remediação |
-| 7b. Triagem e reteste | ⬜ Não iniciada | Falsos positivos marcados pelo Oscar, reteste com comparação |
+| 7a. Relatórios | ✅ Concluída (2026-12-24, PR #13) | Correlação, relatório executivo, plano de remediação |
+| 7b. Triagem e reteste | ✅ Concluída (2026-12-24, branch `fase-7b-triagem-reteste`) | Triagem (falso positivo/confirmado/risco aceito), reteste com `--baseline` |
 | 8. Validação final | ⬜ Não iniciada | Laboratório vulnerável, critérios de aceite |
 
 ## O que existe hoje (Fases 1 a 5b)
@@ -80,13 +80,16 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | Normalização e relatórios | `scripts/normalize_results.py`, `scripts/generate_report.py` (técnico, executivo e remediação), `scripts/export_sarif.py`, `templates/technical_report.md`, `executive_report.md`, `remediation_plan.md` |
 | Correlação (código e segredos na mesma linha) | `scripts/correlate.py` → `correlation` no `findings.json` |
 | Plano de remediação (ações P1-P4) | `scripts/remediation.py` → `remediation` no `findings.json` |
+| Triagem (decisões do responsável) | `scripts/triage.py` (`list`/`add`/`apply`) → `reports/triage/<projeto>.yaml` (fora do git) |
+| Reteste | `scripts/retest.py` + `run_audit.py run --baseline <auditoria anterior>` → `retest.md` |
+| Casamento de achados entre auditorias | `scripts/matching.py` (fingerprint; senão ferramenta + regra + arquivo, sem a linha) |
 | Explicações em linguagem simples | `config/explanations.yaml` (áreas, "o que pode acontecer" por CWE/categoria, correções-padrão) |
 | Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py`, `modules/web_security/http_headers_adapter.py` e `zap_adapter.py`, `modules/api_security/schemathesis_adapter.py`, `modules/mobile_security/mobile_config_adapter.py` e `mobsf_adapter.py`, `modules/infrastructure_security/trivy_config_adapter.py`, `checkov_adapter.py`, `kubescape_adapter.py` e `compose_config_adapter.py`, `modules/cloud_security/prowler_adapter.py` |
 | Referências | `references/owasp_top10.md`, `owasp_api_top10.md`, `owasp_masvs.md`, `cwe_catalog.md`, `cvss_guide.md` |
 | Laboratório local para testes web | `tests/fixtures/lab_server.py` (127.0.0.1, porta livre) |
 | Laboratório de IaC | `tests/fixtures/projects/vulnerable_infra` (Dockerfile, compose, Terraform AWS, Kubernetes) |
 | Laboratório mobile | `tests/fixtures/projects/vulnerable_android_app`, `vulnerable_ios_app` e `tests/fixtures/build_lab_apk.py` (compila o APK com o SDK local, sem Gradle) |
-| Testes (272) | `tests/` — rodar com `python -m pytest` |
+| Testes (304) | `tests/` — rodar com `python -m pytest` |
 
 Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário → autorização gravada em
 `reports/authorizations/<projeto>.yaml` → `run_audit.py run <pasta> --authorization ...` →
@@ -162,15 +165,18 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-24 | Prioridade: P1 = Critical ou segredo exposto; P2 = High; P3 = Medium; P4 = Low/Info | Simples; credencial exposta pede ação imediata |
 | 2026-12-24 | Correção-padrão por CWE quando a ferramenta só diz "revise o trecho" | O Oscar é iniciante: o plano precisa dizer o que fazer |
 | 2026-12-24 | Relatórios em HTML ficam para depois | Markdown já abre bem no VS Code e no GitHub |
+| 2026-12-24 | Triagem em `reports/triage/<projeto>.yaml` (fora do git); motivo, nome e data obrigatórios; o Claude só sugere | Modo Guided: quem decide é o responsável |
+| 2026-12-24 | Novo status `Accepted Risk`; falso positivo e risco aceito saem da contagem e do plano, mas ficam no relatório técnico | Auditoria rastreável; nada some sem registro |
+| 2026-12-24 | Decisão sobre um achado vale para o grupo da correlação inteiro | O Oscar decide por problema, não por apontamento |
+| 2026-12-24 | Casamento: fingerprint; senão ferramenta + regra + arquivo sem a linha; na triagem só sem ambiguidade | Corrigir o código desloca linhas; na dúvida o achado volta a aparecer (falha segura) |
+| 2026-12-24 | Reteste: "corrigido" só se a ferramenta que achou rodou com sucesso; senão "não verificado" | Ausência por falha/escopo não prova correção |
+| 2026-12-24 | Reteste e triagem validados antes de executar qualquer ferramenta e de gastar aprovações | Erro de arquivo não pode consumir aprovação explícita |
 
 ## Próximos passos
 
-1. Fase 7b: (a) triagem: arquivo por projeto fora do git (`reports/triage/<projeto>.yaml`?) onde
-   o Oscar marca fingerprint -> falso positivo/confirmado/risco aceito, com motivo, nome e data;
-   aplicado nas próximas auditorias; o Claude só sugere. (b) reteste: `run ... --baseline
-   <findings.json anterior>` -> corrigido / continua / novo; "corrigido" só se a ferramenta que
-   achou rodou com sucesso; casar sem depender da linha (tool + regra + arquivo), porque corrigir
-   o código muda as linhas. Depois: relatórios em HTML (opcional).
+1. Fase 8 (validação final): laboratório vulnerável completo (OWASP Juice Shop no Docker),
+   testar todas as ferramentas e permissões, revisar a segurança dos próprios scripts, documentar
+   limitações. Opcional antes: relatórios em HTML.
 2. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
    CloudTrail e EC2 (o 1º scan só guardou as falhas, todas de IAM); títulos em português para as
    verificações mais comuns do Prowler; outras regiões/serviços.
@@ -345,3 +351,15 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
   6 problemas (4 apontados por mais de uma ferramenta) -> 6 ações; nível de risco 🔴 por causa da
   credencial exposta; segredo ausente de todos os arquivos.
 - Final: 272 testes passaram, nenhum pulado. Versão 0.7.0.
+- PR #13 (7a) com merge pelo Oscar; 7b iniciada.
+- Branch `fase-7b-triagem-reteste`: `scripts/matching.py`, `scripts/triage.py`, `scripts/retest.py`,
+  `templates/retest_report.md`, `run --baseline/--triage`, seção de triados no relatório técnico,
+  status `Accepted Risk`, `slug()` em `common.py`.
+- Teste real pela linha de comando ("lojinha", cópia do app de laboratório): auditoria inicial (16
+  apontamentos), 3 decisões (falso positivo, confirmado, risco aceito com validade; decisão sem
+  motivo recusada), correção do SQL e do eval com as linhas deslocadas em 2, reteste: 8 corrigidos,
+  8 continuam, 0 novos; as 3 decisões continuaram valendo; segredo ausente de todos os arquivos.
+- Bug achado no caminho: duas auditorias do mesmo projeto no mesmo segundo usavam a mesma pasta
+  e a segunda lia a saída bruta da primeira (ferramenta que falhou parecia ter rodado); agora a
+  pasta ganha sufixo (-2, -3...).
+- Final: 304 testes passaram, nenhum pulado. Versão 0.8.0.

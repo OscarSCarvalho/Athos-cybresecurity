@@ -21,11 +21,14 @@ if str(ROOT) not in sys.path:
 
 from scripts.common import ENGINE_ROOT, SEVERITY_ORDER, load_config, redact  # noqa: E402
 from scripts.correlate import correlate, summarize_groups  # noqa: E402
+from scripts.correlate import is_active as is_group_active  # noqa: E402
+from scripts.triage import STATUS_PT as TRIAGE_PT, is_active  # noqa: E402
 from scripts.remediation import PRIORITY_LABEL, build_actions, location  # noqa: E402
 
 TEMPLATES = ENGINE_ROOT / "templates"
 TEMPLATE = TEMPLATES / "technical_report.md"
-OUTPUTS = {"technical": "report.md", "executive": "executive.md", "remediation": "remediation-plan.md"}
+OUTPUTS = {"technical": "report.md", "executive": "executive.md", "remediation": "remediation-plan.md",
+           "retest": "retest.md"}
 STATUS_PT = {"success": "concluída", "failed": "falhou", "skipped": "pulada",
              "not_installed": "não instalada"}
 SEVERITY_PT = {"Critical": "Crítica", "High": "Alta", "Medium": "Média", "Low": "Baixa",
@@ -52,9 +55,17 @@ def groups_of(audit: dict) -> list[dict]:
     return saved if saved is not None else correlate(audit.get("findings", []))
 
 
+def active_ids(audit: dict) -> set[str]:
+    """Achados em aberto: os triados como falso positivo ou risco aceito ficam de fora."""
+    return {f["id"] for f in audit.get("findings", []) if is_active(f)}
+
+
 def actions_of(audit: dict) -> list[dict]:
     saved = audit.get("remediation")
-    return saved if saved is not None else build_actions(audit.get("findings", []), groups_of(audit))
+    if saved is not None:
+        return saved
+    active = active_ids(audit)
+    return build_actions([f for f in audit.get("findings", []) if f["id"] in active], groups_of(audit))
 
 
 # --------------------------------------------------------------------------- #
@@ -73,14 +84,17 @@ def _stack(stack: dict) -> str:
     return "\n".join(rows)
 
 
-def _summary(summary: dict, groups: list[dict]) -> str:
-    gsum = summarize_groups(groups)
-    lines = ["| Severidade | Problemas | Apontamentos das ferramentas |", "| --- | --- | --- |"]
+def _summary(summary: dict, groups: list[dict], active: set[str]) -> str:
+    gsum = summarize_groups(groups, active)
+    lines = ["| Severidade | Problemas em aberto | Apontamentos das ferramentas |", "| --- | --- | --- |"]
     lines += [f"| {s} | {gsum['by_severity'].get(s, 0)} | {summary['by_severity'].get(s, 0)} |"
               for s in SEVERITY_ORDER]
     lines.append(f"| **Total** | **{gsum['total']}** | **{summary['total']}** |")
     lines += ["", "*Problemas* juntam os apontamentos de ferramentas/regras diferentes sobre o mesmo ponto "
               f"(correlação). {gsum['multiple_tools']} problema(s) foram apontados por mais de uma ferramenta."]
+    if gsum["triaged"]:
+        lines.append(f"{gsum['triaged']} problema(s) triados como falso positivo ou risco aceito não entram "
+                     "na contagem (veja a seção de achados triados).")
     return "\n".join(lines)
 
 
@@ -114,19 +128,34 @@ def _finding_block(f: dict, group: dict) -> str:
     if group["multiple_tools"]:
         lines.append(f"| Correlação | apontado por {len(group['tools'])} ferramentas "
                      f"({', '.join(group['tools'])}): maior confiança, ainda *detectado* |")
+    if f.get("triage"):
+        lines.append(f"| Triagem | {_triage_text(f['triage'])} |")
     lines += ["", f"**Evidência:** {_cell(f.get('evidence'))}", "",
               f"**Impacto:** {_cell(f.get('impact'))}", "",
               f"**Recomendação:** {_cell(f.get('recommendation'))}"]
     return "\n".join(lines)
 
 
-def _findings(findings: list[dict], groups: list[dict]) -> str:
+def _triage_text(t: dict) -> str:
+    text = (f"{TRIAGE_PT.get(t['decision'], t['decision'])} por {_cell(t['decided_by'])}"
+            f" em {t.get('decided_at') or '-'}: {_cell(t['reason'])}")
+    if t.get("expires_at"):
+        text += f" (vale até {t['expires_at']})"
+    if t.get("inherited_from"):
+        text += f" (decisão do grupo, via `{t['inherited_from']}`)"
+    return text
+
+
+def _findings(findings: list[dict], groups: list[dict], active: set[str]) -> str:
     if not findings:
         return ("Nenhum achado nas ferramentas executadas. Isso **não** garante ausência de "
                 "vulnerabilidades; veja as limitações.")
+    open_groups = [g for g in groups if is_group_active(g, active)]
+    if not open_groups:
+        return "Nenhum problema em aberto: todos foram triados (veja a seção de achados triados)."
     by_id = {f["id"]: f for f in findings}
     blocks = []
-    for g in groups:
+    for g in open_groups:
         members = [by_id[i] for i in g["finding_ids"] if i in by_id]
         if not members:
             continue
@@ -141,6 +170,30 @@ def _findings(findings: list[dict], groups: list[dict]) -> str:
     return "\n\n".join(blocks)
 
 
+def _triaged(audit: dict, groups: list[dict], active: set[str]) -> str:
+    by_id = {f["id"]: f for f in audit.get("findings", [])}
+    rows = []
+    for g in groups:
+        if is_group_active(g, active):
+            continue
+        f = by_id.get(g["primary_id"]) or next((by_id[i] for i in g["finding_ids"] if i in by_id), None)
+        if f and f.get("triage"):
+            rows.append(f"| `{f['id']}` | {f['severity']} | {_cell(f['title'])} | `{_cell(location(f))}` | "
+                        f"{len(g['finding_ids'])} | {_triage_text(f['triage'])} |")
+    lines = []
+    if rows:
+        lines += ["Ficam fora da contagem e do plano de ações, mas continuam aqui para a auditoria ser "
+                  "rastreável. Reveja os riscos aceitos de tempos em tempos.", "",
+                  "| ID | Severidade | Título | Local | Apontamentos | Decisão |",
+                  "| --- | --- | --- | --- | --- | --- |", *rows]
+    expired = (audit.get("triage") or {}).get("expired") or []
+    if expired:
+        lines += ["", "**Decisões vencidas (revisar):** voltaram a contar como problema em aberto.", ""]
+        lines += [f"- `{_cell(e.get('finding'))}` {_cell(e.get('title'))}: "
+                  f"{TRIAGE_PT.get(e['status'], e['status'])} até {e['expires_at']}" for e in expired]
+    return "\n".join(lines) or "Nenhum achado triado como falso positivo ou risco aceito."
+
+
 def _cloud(cloud: dict | None) -> str:
     if not cloud:
         return "-"
@@ -152,8 +205,11 @@ def render(audit: dict) -> str:
     auth = audit.get("authorization", {})
     limitations = audit.get("limitations") or []
     groups = groups_of(audit)
+    active = active_ids(audit)
+    retest = audit.get("retest")
     return Template(TEMPLATE.read_text(encoding="utf-8")).safe_substitute(
         audit_id=audit["audit_id"],
+        baseline=f"`{retest['baseline_id']}` (veja `retest.md`)" if retest else "-",
         target=audit["target"],
         target_url=_cell(audit.get("target_url") or "-"),
         target_file=_cell(audit.get("target_file") or "-"),
@@ -165,9 +221,10 @@ def render(audit: dict) -> str:
         operations=", ".join(auth.get("operations", [])) or "-",
         engine_version=audit.get("engine_version", "-"),
         stack=_stack(audit.get("stack", {})),
-        summary=_summary(audit["summary"], groups),
+        summary=_summary(audit["summary"], groups, active),
         tools=_tools(audit.get("tool_results", [])),
-        findings=_findings(audit.get("findings", []), groups),
+        findings=_findings(audit.get("findings", []), groups, active),
+        triaged=_triaged(audit, groups, active),
         limitations="\n".join(f"- {_cell(item)}" for item in limitations) or "-",
     )
 
@@ -214,16 +271,31 @@ def _area(category: str, explanations: dict) -> str:
     return (explanations.get("categories") or {}).get(category, category)
 
 
-def _overview(audit: dict, groups: list[dict]) -> str:
-    gsum = summarize_groups(groups)
+def _overview(audit: dict, groups: list[dict], active: set[str]) -> str:
+    """`groups` = todos os grupos; a contagem considera só os em aberto."""
+    gsum = summarize_groups(groups, active)
     counts = ", ".join(f"{gsum['by_severity'][s]} {SEVERITY_PT[s].lower()}(s)"
                        for s in SEVERITY_ORDER if gsum["by_severity"][s])
-    lines = [f"- **{gsum['total']} problema(s)** encontrados" + (f": {counts}." if counts else ".")]
+    lines = [f"- **{gsum['total']} problema(s) em aberto**" + (f": {counts}." if counts else ".")]
     if gsum["multiple_tools"]:
         lines.append(f"- {gsum['multiple_tools']} deles foram apontados por mais de uma ferramenta "
                      "(mais confiança de que são reais).")
     lines.append(f"- As ferramentas fizeram {audit['summary']['total']} apontamento(s); apontamentos "
                  "repetidos sobre o mesmo ponto contam como um problema só.")
+    triage = audit.get("triage") or {}
+    if gsum["triaged"]:
+        lines.append(f"- Outros {gsum['triaged']} problema(s) foram analisados pela equipe e desconsiderados "
+                     f"({triage.get('false_positive', 0)} apontamento(s) como falso positivo, "
+                     f"{triage.get('accepted_risk', 0)} como risco aceito); a lista está no relatório técnico.")
+    if triage.get("expired"):
+        lines.append(f"- ⚠️ {len(triage['expired'])} decisão(ões) de triagem venceram e precisam ser revistas.")
+    retest = audit.get("retest")
+    if retest:
+        c = retest["counts"]
+        lines.append(f"- **Reteste** em relação à auditoria de {_date(retest.get('baseline_created_at') or '-')}: "
+                     f"dos apontamentos, {c['fixed']} corrigido(s), {c['still_open']} continua(m), {c['new']} novo(s)"
+                     + (f", {c['not_verified']} não verificado(s)" if c["not_verified"] else "")
+                     + " (detalhes em `retest.md`).")
     not_ok = [r for r in audit.get("tool_results", []) if r["status"] != "success"]
     if not_ok:
         names = ", ".join(f"{r['tool']} ({STATUS_PT.get(r['status'], r['status'])})" for r in not_ok)
@@ -274,7 +346,8 @@ def _first_actions(actions: list[dict]) -> str:
 
 def render_executive(audit: dict) -> str:
     auth = audit.get("authorization", {})
-    groups = groups_of(audit)
+    all_groups, active = groups_of(audit), active_ids(audit)
+    groups = [g for g in all_groups if is_group_active(g, active)]     # só os problemas em aberto
     explanations = load_config("explanations")
     icon, level, sentence = risk_level(groups)
     limitations = audit.get("limitations") or []
@@ -286,7 +359,7 @@ def render_executive(audit: dict) -> str:
         scope=_scope(audit),
         audit_id=audit["audit_id"],
         risk=f"**Nível de risco: {icon} {level}.** {sentence}",
-        overview=_overview(audit, groups),
+        overview=_overview(audit, all_groups, active),
         areas=_areas(groups, explanations),
         top_risks=_top_risks(groups, explanations),
         first_actions=_first_actions(actions_of(audit)),
@@ -334,9 +407,42 @@ def render_remediation(audit: dict) -> str:
     )
 
 
+# --------------------------------------------------------------------------- #
+# Reteste
+# --------------------------------------------------------------------------- #
+def _retest_table(items: list[dict], id_field: str, empty: str, note_new: bool = False) -> str:
+    if not items:
+        return empty
+    rows = ["| ID | Severidade | Título | Local | Ferramenta |", "| --- | --- | --- | --- | --- |"]
+    for i in items:
+        extra = " *(ferramenta não rodou na auditoria anterior)*" if note_new and not i.get("tool_in_baseline", True) else ""
+        rows.append(f"| `{i.get(id_field) or '-'}` | {SEVERITY_PT[i['severity']]} | {_cell(i['title'])}{extra} | "
+                    f"`{_cell(i['location'])}` | {i['tool']} |")
+    return "\n".join(rows)
+
+
+def render_retest(audit: dict) -> str:
+    r = audit["retest"]
+    c = r["counts"]
+    return Template((TEMPLATES / "retest_report.md").read_text(encoding="utf-8")).safe_substitute(
+        project=_project(audit),
+        audit_id=audit["audit_id"],
+        created_at=_date(audit["created_at"]),
+        baseline_id=r["baseline_id"],
+        baseline_created_at=_date(r.get("baseline_created_at") or "-"),
+        fixed_n=c["fixed"], still_n=c["still_open"], new_n=c["new"], not_verified_n=c["not_verified"],
+        fixed=_retest_table(r["fixed"], "previous_id", "Nenhum achado corrigido."),
+        still_open=_retest_table(r["still_open"], "id", "Nenhum achado da auditoria anterior continua aberto."),
+        new=_retest_table(r["new"], "id", "Nenhum achado novo.", note_new=True),
+        not_verified=_retest_table(r["not_verified"], "previous_id", "Todos os achados anteriores foram verificados."),
+    )
+
+
 def write_reports(audit: dict, out_dir: Path) -> dict[str, Path]:
     out_dir = Path(out_dir)
     renders = {"technical": render, "executive": render_executive, "remediation": render_remediation}
+    if audit.get("retest"):
+        renders["retest"] = render_retest
     paths = {}
     for kind, fn in renders.items():
         paths[kind] = out_dir / OUTPUTS[kind]

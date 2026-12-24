@@ -2,6 +2,38 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.8.0] - 2026-12-24 — Fase 7b: Triagem de falsos positivos e reteste
+
+### Adicionado
+- **Triagem** (`scripts/triage.py` com `list`, `add` e `apply`): decisões humanas em
+  `reports/triage/<projeto>.yaml` (fora do git): `false_positive`, `confirmed` ou `accepted_risk`,
+  com motivo, responsável e data obrigatórios e validade opcional (`expires_at`). Aplicadas
+  automaticamente nas auditorias seguintes do projeto (`run --triage` muda o arquivo). A decisão
+  sobre um achado vale para o grupo inteiro da correlação. Decisões vencidas são ignoradas e
+  listadas para revisão. Falso positivo e risco aceito saem da contagem e do plano de ações, mas
+  continuam na seção "Achados triados" do relatório técnico. Novo status `Accepted Risk`.
+- **Reteste** (`run --baseline <auditoria anterior>`, `scripts/retest.py`, `retest.md`):
+  corrigidos, continuam, novos e não verificados. "Corrigido" só quando a ferramenta que achou
+  rodou com sucesso; achado novo de ferramenta que não rodou antes é sinalizado. Recusa
+  auditoria de outro projeto.
+- **Casamento de achados** (`scripts/matching.py`): pelo fingerprint e, sem ele, por ferramenta +
+  regra + arquivo, sem a linha (corrigir o código desloca as linhas). Na triagem, a chave sem
+  linha só vale quando não há ambiguidade: na dúvida, o achado volta a aparecer.
+- Reteste e triagem são validados antes de executar qualquer ferramenta (e antes de gastar
+  aprovações explícitas); erro sai com código 2.
+
+### Alterado
+- Relatório executivo: nível de risco e áreas só com problemas em aberto; linhas de triagem,
+  decisões vencidas e reteste.
+- Relatório técnico: seção "Achados triados", linha de triagem em cada achado, "Reteste em
+  relação a" no cabeçalho.
+- `slug()` passou para `scripts/common.py`.
+
+### Corrigido
+- Duas auditorias do mesmo projeto no mesmo segundo usavam a mesma pasta, e a segunda lia a
+  saída bruta da primeira (uma ferramenta que falhou parecia ter rodado). A pasta agora ganha
+  sufixo (`-2`, `-3`...).
+
 ## [0.7.0] - 2026-12-24 — Fase 7a: Relatórios (correlação, executivo, remediação)
 
 ### Adicionado

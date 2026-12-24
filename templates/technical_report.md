@@ -12,6 +12,7 @@
 | Ambiente | $environment |
 | Escopo executado | $operations |
 | Versão do engine | $engine_version |
+| Reteste em relação a | $baseline |
 
 > **Aviso:** esta é uma auditoria automatizada e parcial, limitada ao escopo acima.
 > Ela **não** é uma certificação de segurança. Todo achado começa como *detectado* e
@@ -33,15 +34,20 @@ $tools
 
 $findings
 
-## 5. Limitações
+## 5. Achados triados
+
+$triaged
+
+## 6. Limitações
 
 $limitations
 
-## 6. Próximos passos
+## 7. Próximos passos
 
-1. Revisar cada achado e marcar como *confirmado*, *não confirmado* ou *falso positivo*.
+1. Revisar cada problema e registrar a decisão (falso positivo, confirmado ou risco aceito) com
+   `python scripts/triage.py add <findings.json> --id <ID> --status ... --reason ... --by ...`.
 2. Rotacionar imediatamente qualquer credencial apontada pelo Gitleaks.
 3. Atualizar as dependências vulneráveis para a versão corrigida indicada e rodar os testes do projeto.
-4. Corrigir por ordem de severidade e rodar a auditoria de novo (reteste).
+4. Corrigir por ordem de severidade e rodar a auditoria de novo com `--baseline` (reteste).
 5. Evidências brutas e o log de operações estão na pasta desta auditoria (`raw/` e `audit-log.jsonl`).
    O arquivo `findings.sarif` pode ser aberto no VS Code (SARIF Viewer) ou enviado ao GitHub Code Scanning.

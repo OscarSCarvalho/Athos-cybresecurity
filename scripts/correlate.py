@@ -76,12 +76,20 @@ def correlate(findings: list[dict]) -> list[dict]:
                                          g["file"] or "", g["start_line"] or 0))
 
 
-def summarize_groups(groups: list[dict]) -> dict:
+def is_active(group: dict, active_ids: set[str] | None) -> bool:
+    """Grupo em aberto: algum achado dele não foi triado como falso positivo/risco aceito."""
+    return active_ids is None or any(i in active_ids for i in group["finding_ids"])
+
+
+def summarize_groups(groups: list[dict], active_ids: set[str] | None = None) -> dict:
+    """Contagem dos problemas em aberto (todos, se `active_ids` for None)."""
+    active = [g for g in groups if is_active(g, active_ids)]
     by = {s: 0 for s in SEVERITY_ORDER}
-    for g in groups:
+    for g in active:
         by[g["severity"]] += 1
-    return {"total": len(groups), "by_severity": by,
-            "multiple_tools": sum(1 for g in groups if g["multiple_tools"])}
+    return {"total": len(active), "by_severity": by,
+            "multiple_tools": sum(1 for g in active if g["multiple_tools"]),
+            "triaged": len(groups) - len(active)}
 
 
 def main(argv: list[str] | None = None) -> int:

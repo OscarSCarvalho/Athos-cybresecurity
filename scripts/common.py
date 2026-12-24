@@ -31,6 +31,11 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def slug(text: str) -> str:
+    """Nome seguro para arquivo/pasta (ex.: "Meu App!" -> "meu-app")."""
+    return re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()[:40] or "projeto"
+
+
 def sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
