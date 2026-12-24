@@ -21,9 +21,10 @@ humana registrada.
 
 ## Onde paramos
 
-**2026-12-24: Semgrep passou a rodar pelo Docker (versão 0.6.1, branch `semgrep-docker`).** O teste
-real do Semgrep, antes sempre pulado no Windows, agora roda: 248 testes, nenhum pulado. Próximo
-passo combinado: Fase 7 (relatórios e inteligência).
+**2026-12-24: Fase 7a (relatórios) concluída na branch `fase-7a-relatorios`, versão 0.7.0.**
+Correlação de achados repetidos, relatório executivo e plano de remediação; 272 testes, nenhum
+pulado. Fase 7 dividida (decisão do Oscar): 7a = relatórios; 7b = triagem de falsos positivos +
+reteste. Antes, no mesmo dia: Semgrep pelo Docker (0.6.1, PR #12 com merge, commit `567e63f`).
 
 **Fase 5b (cloud real com Prowler) concluída em 2026-12-23, versão 0.6.0.** Merge do PR #10
 (branch `fase-5b-cloud`) na `main` feito pelo Oscar em 2026-12-23 (commit `9a1e7a7`).
@@ -38,7 +39,8 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 - [x] Branch `fase-5a-iac` enviada e PR #8 com merge na `main`.
 - [x] Branch `fase-5b-cloud` enviada e PR #10 com merge na `main`.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
-- [ ] Branch `semgrep-docker`: enviar e abrir PR (aguardando o Oscar).
+- [x] Branch `semgrep-docker` enviada e PR #12 com merge na `main` (2026-12-24).
+- [ ] Branch `fase-7a-relatorios`: enviar e abrir PR (aguardando o Oscar).
 
 ## Status por fase
 
@@ -51,7 +53,8 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | 5a. Infra como código | ✅ Concluída (2026-12-23, PR #8) | Trivy config, Checkov (Docker), Kubescape, docker-compose (embutida) |
 | 5b. Cloud real | ✅ Concluída (2026-12-23, PR #10) | Prowler 5.55.0 (Docker), `cloud_audit` explícita por conta, conferência da conta antes do scan |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
-| 7. Inteligência e relatórios | ⬜ Não iniciada | Relatório executivo, correlação, reteste |
+| 7a. Relatórios | ✅ Concluída (2026-12-24, branch `fase-7a-relatorios`) | Correlação, relatório executivo, plano de remediação |
+| 7b. Triagem e reteste | ⬜ Não iniciada | Falsos positivos marcados pelo Oscar, reteste com comparação |
 | 8. Validação final | ⬜ Não iniciada | Laboratório vulnerável, critérios de aceite |
 
 ## O que existe hoje (Fases 1 a 5b)
@@ -74,13 +77,16 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | Verificação de docker-compose (embutida) | `scripts/compose_check.py` |
 | Catálogo de equivalências de IaC | `modules/infrastructure_security/iac.py` (43 verificações; Checkov/Trivy/Kubescape) |
 | Verificação de cabeçalhos HTTP (embutida) | `scripts/http_check.py` |
-| Normalização e relatório | `scripts/normalize_results.py`, `scripts/generate_report.py`, `scripts/export_sarif.py`, `templates/technical_report.md` |
+| Normalização e relatórios | `scripts/normalize_results.py`, `scripts/generate_report.py` (técnico, executivo e remediação), `scripts/export_sarif.py`, `templates/technical_report.md`, `executive_report.md`, `remediation_plan.md` |
+| Correlação (código e segredos na mesma linha) | `scripts/correlate.py` → `correlation` no `findings.json` |
+| Plano de remediação (ações P1-P4) | `scripts/remediation.py` → `remediation` no `findings.json` |
+| Explicações em linguagem simples | `config/explanations.yaml` (áreas, "o que pode acontecer" por CWE/categoria, correções-padrão) |
 | Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py`, `modules/web_security/http_headers_adapter.py` e `zap_adapter.py`, `modules/api_security/schemathesis_adapter.py`, `modules/mobile_security/mobile_config_adapter.py` e `mobsf_adapter.py`, `modules/infrastructure_security/trivy_config_adapter.py`, `checkov_adapter.py`, `kubescape_adapter.py` e `compose_config_adapter.py`, `modules/cloud_security/prowler_adapter.py` |
 | Referências | `references/owasp_top10.md`, `owasp_api_top10.md`, `owasp_masvs.md`, `cwe_catalog.md`, `cvss_guide.md` |
 | Laboratório local para testes web | `tests/fixtures/lab_server.py` (127.0.0.1, porta livre) |
 | Laboratório de IaC | `tests/fixtures/projects/vulnerable_infra` (Dockerfile, compose, Terraform AWS, Kubernetes) |
 | Laboratório mobile | `tests/fixtures/projects/vulnerable_android_app`, `vulnerable_ios_app` e `tests/fixtures/build_lab_apk.py` (compila o APK com o SDK local, sem Gradle) |
-| Testes (248) | `tests/` — rodar com `python -m pytest` |
+| Testes (272) | `tests/` — rodar com `python -m pytest` |
 
 Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário → autorização gravada em
 `reports/authorizations/<projeto>.yaml` → `run_audit.py run <pasta> --authorization ...` →
@@ -149,12 +155,22 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-24 | Semgrep pela imagem Docker oficial, versão fixa (`semgrep/semgrep:1.189.0`) | No Windows o Semgrep não roda direto; o Docker já é usado por Checkov/MobSF/Prowler |
 | 2026-12-24 | Regras do registro baixadas pelo Python antes; o container do scan roda sem rede | O código do projeto nunca fica num container com rede |
 | 2026-12-24 | Saída bruta do Semgrep sem `lines`, `fix`, `metavars` e tempos; leva `athos_rules` (SHA-256 e nº de regras) | Trechos de código podem ter segredos; auditoria reproduzível |
+| 2026-12-24 | Fase 7 dividida: 7a (correlação, executivo, remediação) e 7b (triagem + reteste) | Decisão do Oscar |
+| 2026-12-24 | Correlação só para código e segredos: mesmo arquivo + linha + (mesma categoria ou CWE em comum) | Outras áreas já unificam nos adaptadores; o Checkov aponta o recurso inteiro e juntaria problemas diferentes |
+| 2026-12-24 | Achados originais ficam intactos (findings.json e SARIF); o grupo só aponta para eles | Nada se perde; a correlação é uma visão |
+| 2026-12-24 | Duas ferramentas concordando = "maior confiança", mas continua *detectado* | Confirmar exige olhar a evidência (plano oficial) |
+| 2026-12-24 | Prioridade: P1 = Critical ou segredo exposto; P2 = High; P3 = Medium; P4 = Low/Info | Simples; credencial exposta pede ação imediata |
+| 2026-12-24 | Correção-padrão por CWE quando a ferramenta só diz "revise o trecho" | O Oscar é iniciante: o plano precisa dizer o que fazer |
+| 2026-12-24 | Relatórios em HTML ficam para depois | Markdown já abre bem no VS Code e no GitHub |
 
 ## Próximos passos
 
-1. Fase 7 (relatórios e inteligência): relatório executivo, correlação e reteste. Visto no teste do
-   Semgrep (2026-12-24): a mesma linha recebe vários achados (ex.: 3 regras do Semgrep + 1 do
-   Bandit para o mesmo `shell=True`); a correlação deve juntar isso.
+1. Fase 7b: (a) triagem: arquivo por projeto fora do git (`reports/triage/<projeto>.yaml`?) onde
+   o Oscar marca fingerprint -> falso positivo/confirmado/risco aceito, com motivo, nome e data;
+   aplicado nas próximas auditorias; o Claude só sugere. (b) reteste: `run ... --baseline
+   <findings.json anterior>` -> corrigido / continua / novo; "corrigido" só se a ferramenta que
+   achou rodou com sucesso; casar sem depender da linha (tool + regra + arquivo), porque corrigir
+   o código muda as linhas. Depois: relatórios em HTML (opcional).
 2. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
    CloudTrail e EC2 (o 1º scan só guardou as falhas, todas de IAM); títulos em português para as
    verificações mais comuns do Prowler; outras regiões/serviços.
@@ -318,3 +334,14 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Teste real com `p/default` no app de laboratório: 28 s, 10 achados do Semgrep + 4 do Bandit,
   segredo ausente de todos os arquivos, nenhum container sobrando.
 - Final: 248 testes passaram, nenhum pulado. Versão 0.6.1.
+- Oscar fez o merge do PR #12; Fase 7 dividida em 7a/7b e 7a aprovada.
+- Branch `fase-7a-relatorios`: `scripts/correlate.py`, `scripts/remediation.py`, relatórios
+  executivo e de remediação (templates novos), relatório técnico agrupado, `config/explanations.yaml`,
+  campo `package` nos achados de dependências, `correlation`/`remediation` no `findings.json`.
+- Achados no caminho: o Bandit classifica `eval` como CWE-78 (a explicação dizia "comandos do
+  sistema"; agora o CWE do principal vem primeiro); a recomendação do Semgrep/Bandit é genérica
+  (agora há correção-padrão por CWE); o "impacto" do Semgrep era só um nível ("MEDIUM").
+- Teste real (segredos + código + dependências no app de laboratório, 33 s): 16 apontamentos ->
+  6 problemas (4 apontados por mais de uma ferramenta) -> 6 ações; nível de risco 🔴 por causa da
+  credencial exposta; segredo ausente de todos os arquivos.
+- Final: 272 testes passaram, nenhum pulado. Versão 0.7.0.

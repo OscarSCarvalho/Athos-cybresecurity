@@ -7,13 +7,14 @@ O Claude é o **cérebro** (planeja, coordena, interpreta). As **ferramentas** f
 verificações técnicas. Toda execução segue o **modo Guided**: nada sensível roda sem
 autorização registrada.
 
-> Versão 0.5.0 — Fase 5a (Infraestrutura como código). Disponível: inventário tecnológico,
-> verificação e instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE
+> Versão 0.7.0 — Fase 7a (relatórios). Disponível: inventário tecnológico, verificação e
+> instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE pelo Docker
 > e Bandit), dependências vulneráveis (OSV-Scanner e Trivy), verificação de manifestos Android/iOS,
 > análise de Dockerfile, docker-compose, Terraform e Kubernetes (Trivy, Checkov, Kubescape) e, com
-> aprovação explícita de uso único, testes dinâmicos (cabeçalhos HTTP, OWASP ZAP passivo
-> e Schemathesis) e análise estática de APK/IPA com o MobSF (Docker, sem rede). Relatório
-> Markdown e exportação SARIF.
+> aprovação explícita de uso único, testes dinâmicos (cabeçalhos HTTP, OWASP ZAP passivo e
+> Schemathesis), análise estática de APK/IPA com o MobSF (Docker, sem rede) e auditoria de conta
+> AWS com o Prowler (somente leitura). Correlação de achados repetidos, relatório técnico,
+> relatório executivo, plano de remediação e exportação SARIF.
 
 > **Retomando o trabalho?** Leia o [`MEMORY.md`](MEMORY.md) (onde paramos e próximos passos).
 > O plano completo está em [`docs/PLANO_OFICIAL.md`](docs/PLANO_OFICIAL.md).
@@ -22,12 +23,15 @@ autorização registrada.
 
 ```
 plan (automático)  ->  você aprova  ->  run (escopo aprovado)  ->  Claude analisa e explica
-detect_stack                           gitleaks, semgrep, bandit   findings.json + report.md
-check_tools                            osv-scanner, trivy          findings.sarif
-                                       manifestos mobile           audit-log.jsonl
+detect_stack                           gitleaks, semgrep, bandit   findings.json + findings.sarif
+check_tools                            osv-scanner, trivy          report.md (técnico)
+                                       manifestos mobile           executive.md (executivo)
+                                                                   remediation-plan.md
+                                                                   audit-log.jsonl
                                        trivy config, checkov,
                                        kubescape, compose (IaC)
                                        normalização p/ schema
+                                       correlação + plano de ações
 
 aprovação explícita (uso único)  ->  run --operations dast,api_testing --target-url URL
                                      cabeçalhos HTTP, ZAP passivo, Schemathesis
@@ -136,8 +140,10 @@ Resultado em `reports/<data>-<projeto>/`:
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `report.md` | Relatório técnico |
-| `findings.json` | Auditoria completa no formato `schemas/audit.schema.json` |
+| `report.md` | Relatório técnico, com os apontamentos repetidos agrupados (correlação) |
+| `executive.md` | Relatório executivo: nível de risco, principais riscos em linguagem simples, o que fazer primeiro |
+| `remediation-plan.md` | Plano de remediação: ações (P1 a P4) que resolvem os achados, por prioridade |
+| `findings.json` | Auditoria completa no formato `schemas/audit.schema.json` (com `correlation` e `remediation`) |
 | `findings.sarif` | Os mesmos achados em SARIF 2.1.0 (VS Code, GitHub Code Scanning) |
 | `raw/` | Saídas originais das ferramentas (segredos mascarados, trechos de código do Bandit removidos) |
 | `audit-log.jsonl` | Registro de cada operação executada |
@@ -152,7 +158,7 @@ A pasta `reports/` é ignorada pelo git: relatórios de segurança não devem se
 | SAST, segredos, dependências, IaC (leitura de Docker/compose/Terraform/Kubernetes) | autorização inicial do projeto |
 | DAST e testes de API (sistema rodando) | aprovação explícita de uso único, com URL |
 | Análise de pacote mobile (APK/IPA, MobSF) | aprovação explícita de uso único, com arquivo + SHA-256 |
-| Cloud real | aprovação explícita (fases futuras) |
+| Cloud real (conta AWS, Prowler) | aprovação explícita de uso único, com perfil e número da conta |
 | Scan ativo, exploração | aprovação específica + laboratório (fases futuras) |
 | Modificar código / infraestrutura | nunca automático |
 
@@ -166,9 +172,11 @@ config/               settings, catálogo de ferramentas, severidade, políticas
 schemas/              finding / audit / tool-result (JSON Schema 2020-12)
 scripts/              detect_stack, check_tools, install_tools, run_audit, normalize_results,
                       generate_report, export_sarif, http_check, mobile_check, mobsf_scan,
-                      checkov_scan, compose_check
+                      checkov_scan, compose_check, semgrep_scan, prowler_scan, correlate,
+                      remediation
 modules/              adaptadores por especialidade (secrets, code_security, dependency_security,
-                      web_security, api_security, mobile_security, infrastructure_security)
+                      web_security, api_security, mobile_security, infrastructure_security,
+                      cloud_security)
 references/           OWASP Top 10:2025, OWASP API Top 10:2023, OWASP MASVS v2, CWE, CVSS
 templates/            modelo do relatório técnico
 tests/                Pytest com fixtures e saídas reais das ferramentas

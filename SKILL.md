@@ -123,7 +123,8 @@ python scripts/run_audit.py run "<pasta-do-projeto>" \
   --authorization reports/authorizations/<projeto>.yaml [--operations sast,secrets_scan,dependency_scan]
 ```
 Se o script responder `BLOQUEADO pelo modo Guided`, não contorne: explique o motivo ao usuário.
-Saída em `reports/<auditoria>/`: `findings.json`, `findings.sarif`, `report.md`, `raw/` e
+Saída em `reports/<auditoria>/`: `findings.json`, `findings.sarif`, `report.md` (técnico),
+`executive.md` (executivo), `remediation-plan.md` (ações por prioridade), `raw/` e
 `audit-log.jsonl`. `dependency_scan` consulta bancos públicos de vulnerabilidades (precisa de
 internet); avise o usuário disso ao pedir a autorização.
 
@@ -139,7 +140,12 @@ reproduza o valor. Priorize por severidade e contexto de negócio (`config/sever
 
 Achados de dependências (`dependency_security`) dizem que a **versão** é vulnerável, não que a
 falha é explorável no projeto. Antes de marcar `confirmed`, verifique se a função afetada é
-usada. Agrupe as recomendações por pacote ("atualizar lodash para 4.17.23 resolve N achados").
+usada. O plano de remediação já agrupa por pacote ("atualizar lodash para 4.17.23 resolve N achados").
+
+A **correlação** (`findings.json` → `correlation.groups`) junta apontamentos de código e segredos
+no mesmo arquivo e linha (mesma categoria ou CWE em comum). Um grupo com `multiple_tools: true`
+foi apontado por ferramentas diferentes: mais confiança, mas continua *detectado* até você olhar o
+código. Analise por grupo, não por apontamento.
 
 Achados web (`web_security`) do ZAP passivo e da verificação de cabeçalhos são de
 configuração: confirme olhando a resposta real, e indique onde corrigir (servidor, proxy ou
@@ -165,7 +171,10 @@ privilegiado, hostPath, socket do Docker).
 
 ### 6. Entregar
 Resuma para o usuário: principais riscos, o que foi confirmado, o plano de correção em ordem
-de prioridade e as limitações. Aponte o `report.md` como relatório técnico completo.
+de prioridade e as limitações. Aponte o `executive.md` para quem não é técnico, o
+`remediation-plan.md` para quem vai corrigir e o `report.md` como relatório técnico completo.
+Os três podem ser gerados de novo a partir do `findings.json` com
+`python scripts/generate_report.py reports/<auditoria>/findings.json`.
 Ofereça reteste após as correções (rodar `run` de novo e comparar os IDs/fingerprints).
 
 ## Referências (carregue só quando precisar)

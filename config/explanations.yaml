@@ -1,0 +1,104 @@
+# Explicações em linguagem simples para o relatório executivo ("o que pode acontecer").
+# Procura primeiro pelo CWE do achado; se não houver, usa a categoria.
+
+categories:
+  secrets: "Segredos expostos"
+  code_security: "Código-fonte"
+  dependency_security: "Dependências (bibliotecas)"
+  web_security: "Aplicação web"
+  api_security: "APIs"
+  mobile_security: "App mobile"
+  database_security: "Banco de dados"
+  container_security: "Containers (Docker)"
+  infrastructure_security: "Infraestrutura como código"
+  cloud_security: "Conta cloud"
+  network_security: "Rede"
+  runtime_security: "Produção (runtime)"
+
+by_cwe:
+  CWE-798: &cred "Quem tiver acesso ao código ou ao histórico do git pode usar essa credencial para entrar no serviço como se fosse a sua aplicação."
+  CWE-259: *cred
+  CWE-321: *cred
+  CWE-522: *cred
+  CWE-78: &cmd "Um atacante pode fazer o servidor executar comandos do sistema operacional e, com isso, tomar controle da máquina."
+  CWE-77: *cmd
+  CWE-88: *cmd
+  CWE-89: "Um atacante pode ler, alterar ou apagar dados do banco de dados (injeção de SQL)."
+  CWE-94: &code "Um atacante pode fazer a aplicação executar código escolhido por ele."
+  CWE-95: *code
+  CWE-79: "Um atacante pode rodar scripts no navegador de outros usuários, por exemplo para roubar a sessão deles."
+  CWE-22: "Um atacante pode ler ou gravar arquivos fora da pasta permitida."
+  CWE-502: "Dados manipulados podem fazer a aplicação executar código ao serem carregados (desserialização insegura)."
+  CWE-611: "Um arquivo XML manipulado pode ler arquivos do servidor ou acessar sistemas internos."
+  CWE-918: "Um atacante pode usar o servidor como ponte para acessar sistemas internos."
+  CWE-327: &crypto "A criptografia usada é fraca: dados protegidos podem ser decifrados."
+  CWE-326: *crypto
+  CWE-328: *crypto
+  CWE-295: "A conexão aceita certificados inválidos: alguém no meio do caminho pode ler ou alterar o tráfego."
+  CWE-319: &plain "Dados trafegam ou ficam guardados sem criptografia e podem ser lidos por terceiros."
+  CWE-311: *plain
+  CWE-312: *plain
+  CWE-352: "Um site malicioso pode fazer o navegador do usuário executar ações na aplicação sem ele perceber."
+  CWE-1021: "A página pode ser embutida em outro site para enganar o usuário e fazê-lo clicar em algo (clickjacking)."
+  CWE-693: "Falta uma proteção do navegador (cabeçalho de segurança) que dificulta ataques como roubo de sessão e scripts maliciosos."
+  CWE-614: &cookie "O cookie de sessão fica mais exposto a roubo."
+  CWE-1004: *cookie
+  CWE-250: &priv "Se esse componente for invadido, o atacante já começa com poderes de administrador."
+  CWE-269: *priv
+  CWE-284: &access "O acesso está mais aberto do que o necessário: recursos ficam expostos a quem não deveria."
+  CWE-732: *access
+  CWE-668: *access
+  CWE-489: "O modo de depuração ligado facilita que alguém inspecione e altere o funcionamento do app."
+  CWE-1357: &pin "Componentes sem versão fixa ou sem manutenção podem trazer falhas novas sem aviso."
+  CWE-1104: *pin
+  CWE-400: &dos "Um atacante pode deixar a aplicação lenta ou fora do ar (negação de serviço)."
+  CWE-1333: *dos
+  CWE-770: *dos
+  CWE-1321: "Um atacante pode alterar o comportamento interno da aplicação JavaScript (prototype pollution)."
+  CWE-200: &leak "Informações internas podem vazar para quem não deveria vê-las."
+  CWE-209: *leak
+  CWE-532: *leak
+  CWE-287: &auth "Fica mais fácil alguém entrar numa conta ou área que não é dele."
+  CWE-306: *auth
+  CWE-308: *auth
+  CWE-521: *auth
+
+by_category:
+  secrets: "Quem tiver acesso ao código ou ao histórico do git pode usar essa credencial para entrar no serviço como se fosse a sua aplicação."
+  code_security: "O código tem um padrão perigoso que pode permitir um ataque, dependendo de como os dados chegam até ele."
+  dependency_security: "Uma biblioteca usada pelo projeto tem uma falha conhecida e pública; atacantes costumam procurar justamente esse tipo de falha."
+  web_security: "A aplicação web tem uma proteção ausente ou um comportamento que facilita ataques."
+  api_security: "A API responde de um jeito inesperado ou inseguro, o que pode facilitar ataques ou vazar informações."
+  mobile_security: "O app tem uma configuração que facilita que alguém leia dados dele ou altere o seu funcionamento."
+  database_security: "A configuração do banco de dados facilita acesso indevido aos dados."
+  container_security: "A configuração do container deixa o ambiente mais fácil de atacar ou aumenta o estrago de uma invasão."
+  infrastructure_security: "A configuração da infraestrutura deixa o ambiente mais fácil de atacar ou aumenta o estrago de uma invasão."
+  cloud_security: "Uma configuração da conta cloud aumenta a chance de acesso indevido ou de um erro virar um incidente grande."
+  network_security: "A rede está mais exposta do que o necessário."
+  runtime_security: "O ambiente em produção tem um comportamento suspeito ou mal configurado."
+  default: "Este ponto enfraquece a segurança do projeto e deve ser analisado."
+
+# Correção-padrão por tipo de falha, para o plano de remediação quando a ferramenta só diz
+# "revise o trecho" (comum no Semgrep e no Bandit).
+fix_by_cwe:
+  CWE-78: &fixcmd "Não monte comandos do sistema com dados do usuário: passe os argumentos em lista com shell=False (ou use uma função da própria linguagem no lugar do comando) e aceite só valores de uma lista permitida."
+  CWE-77: *fixcmd
+  CWE-88: *fixcmd
+  CWE-89: "Use consultas parametrizadas (placeholders como ? ou %s, ou o ORM) em vez de montar o SQL juntando texto vindo do usuário."
+  CWE-94: &fixeval "Não use eval/exec com dados externos. Para ler valores simples, use um parser específico (ex.: json.loads ou ast.literal_eval no Python)."
+  CWE-95: *fixeval
+  CWE-79: "Deixe o template do framework escapar a saída (é o padrão) e não use funções que desligam o escape com dados do usuário."
+  CWE-22: "Normalize o caminho recebido e confira que ele continua dentro da pasta permitida antes de abrir o arquivo."
+  CWE-502: "Não carregue dados não confiáveis com pickle ou yaml.load; use JSON ou yaml.safe_load."
+  CWE-611: "Desative entidades externas no leitor de XML (no Python, use a biblioteca defusedxml)."
+  CWE-918: "Valide a URL de destino contra uma lista de domínios permitidos e bloqueie endereços internos."
+  CWE-327: &fixcrypto "Troque o algoritmo fraco por um atual (ex.: SHA-256 ou AES-GCM; para senhas, bcrypt ou argon2)."
+  CWE-326: *fixcrypto
+  CWE-328: *fixcrypto
+  CWE-295: "Não desligue a verificação de certificado (ex.: verify=False); use os certificados do sistema."
+  CWE-352: "Use a proteção anti-CSRF do framework e cookies com SameSite."
+  CWE-798: &fixcred "Revogue a credencial no provedor, remova-a do código e do histórico do git e passe a lê-la de variável de ambiente ou cofre de segredos."
+  CWE-259: *fixcred
+  CWE-321: *fixcred
+  CWE-532: "Não grave senhas, tokens ou dados pessoais em logs."
+  CWE-489: "Desligue o modo de depuração em produção (ex.: debug=False no Flask/Django)."
