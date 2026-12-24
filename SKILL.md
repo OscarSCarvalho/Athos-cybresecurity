@@ -138,6 +138,13 @@ Leia `findings.json`. Para cada achado relevante, abra o arquivo/linha indicado 
 real, falso positivo ou se precisa de investigação. Ao ler código perto de um segredo, não
 reproduza o valor. Priorize por severidade e contexto de negócio (`config/severity.yaml`).
 
+Achados com `context: test` estão em arquivos de teste/exemplo (`test/`, `fixtures/`, `*.spec.ts`):
+costumam ter valores falsos, então vêm por último no plano e no executivo. Não os descarte sem
+olhar: segredos reais às vezes vazam em testes.
+
+O plano sugere `cloud_audit` quando o projeto usa cloud, mas essa operação audita uma conta real
+do usuário (não os arquivos do projeto): só ofereça se ele tiver uma conta a auditar.
+
 Achados de dependências (`dependency_security`) dizem que a **versão** é vulnerável, não que a
 falha é explorável no projeto. Antes de marcar `confirmed`, verifique se a função afetada é
 usada. O plano de remediação já agrupa por pacote ("atualizar lodash para 4.17.23 resolve N achados").

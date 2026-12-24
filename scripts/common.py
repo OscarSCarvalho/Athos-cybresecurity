@@ -31,6 +31,19 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+_TEST_DIRS = {"test", "tests", "__tests__", "spec", "specs", "fixture", "fixtures", "example", "examples",
+              "e2e", "cypress", "mock", "mocks", "testdata"}
+_TEST_FILE = re.compile(r"\.(test|spec)\.[a-z0-9]+$|^test_[^/]*\.py$|_test\.(py|go)$", re.IGNORECASE)
+
+
+def is_test_path(path: str | None) -> bool:
+    """Arquivo de teste/exemplo? (pasta test/, fixtures/, e2e/... ou nome *.spec.ts, test_*.py)"""
+    if not path:
+        return False
+    parts = str(path).replace("\\", "/").lower().split("/")
+    return bool(_TEST_DIRS & set(parts[:-1])) or bool(_TEST_FILE.search(parts[-1]))
+
+
 def slug(text: str) -> str:
     """Nome seguro para arquivo/pasta (ex.: "Meu App!" -> "meu-app")."""
     return re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()[:40] or "projeto"

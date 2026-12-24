@@ -21,9 +21,10 @@ humana registrada.
 
 ## Onde paramos
 
-**2026-12-24: Fase 7 concluída (versão 0.8.0).** 7a (correlação, executivo, remediação) com merge
-no PR #13 (commit `911a1e6`); 7b (triagem de falsos positivos + reteste) na branch
-`fase-7b-triagem-reteste`. Antes, no mesmo dia: Semgrep pelo Docker (0.6.1, PR #12).
+**2026-12-24: Fase 8a (validação contra o OWASP Juice Shop) concluída na branch `fase-8a-juice-shop`,
+versão 0.9.0.** Resultado em `docs/VALIDACAO.md`. Fase 7 completa (PRs #13 e #14 com merge, commit
+`2b92b07`). Próximo: Fase 8b (o Athos auditando a si mesmo, suíte "burlar o modo Guided",
+limitações e checklist da v1.0).
 
 **Fase 5b (cloud real com Prowler) concluída em 2026-12-23, versão 0.6.0.** Merge do PR #10
 (branch `fase-5b-cloud`) na `main` feito pelo Oscar em 2026-12-23 (commit `9a1e7a7`).
@@ -37,10 +38,11 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 - [x] Branch `fase-4-mobile` enviada e PR #6 com merge na `main`.
 - [x] Branch `fase-5a-iac` enviada e PR #8 com merge na `main`.
 - [x] Branch `fase-5b-cloud` enviada e PR #10 com merge na `main`.
-- [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
 - [x] Branch `semgrep-docker` enviada e PR #12 com merge na `main` (2026-12-24).
 - [x] Branch `fase-7a-relatorios` enviada e PR #13 com merge na `main` (2026-12-24).
-- [ ] Branch `fase-7b-triagem-reteste`: enviar e abrir PR (aguardando o Oscar).
+- [x] Branch `fase-7b-triagem-reteste` enviada e PR #14 com merge na `main` (2026-12-24).
+- [ ] Branch `fase-8a-juice-shop`: enviar e abrir PR (aguardando o Oscar).
+- [x] Teste contra o OWASP Juice Shop feito na Fase 8a (2026-12-24).
 
 ## Status por fase
 
@@ -54,8 +56,9 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | 5b. Cloud real | ✅ Concluída (2026-12-23, PR #10) | Prowler 5.55.0 (Docker), `cloud_audit` explícita por conta, conferência da conta antes do scan |
 | 6. Produção e Runtime | ⬜ Não iniciada | Wazuh, Falco (sugestão: deixar fora da v1.0) |
 | 7a. Relatórios | ✅ Concluída (2026-12-24, PR #13) | Correlação, relatório executivo, plano de remediação |
-| 7b. Triagem e reteste | ✅ Concluída (2026-12-24, branch `fase-7b-triagem-reteste`) | Triagem (falso positivo/confirmado/risco aceito), reteste com `--baseline` |
-| 8. Validação final | ⬜ Não iniciada | Laboratório vulnerável, critérios de aceite |
+| 7b. Triagem e reteste | ✅ Concluída (2026-12-24, PR #14) | Triagem (falso positivo/confirmado/risco aceito), reteste com `--baseline` |
+| 8a. Validação (Juice Shop) | ✅ Concluída (2026-12-24, branch `fase-8a-juice-shop`) | `docs/VALIDACAO.md`, gabarito, 5 correções |
+| 8b. Autoauditoria e v1.0 | ⬜ Não iniciada | Athos audita a si mesmo, suíte "burlar o Guided", limitações, checklist v1.0 |
 
 ## O que existe hoje (Fases 1 a 5b)
 
@@ -82,6 +85,8 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | Plano de remediação (ações P1-P4) | `scripts/remediation.py` → `remediation` no `findings.json` |
 | Triagem (decisões do responsável) | `scripts/triage.py` (`list`/`add`/`apply`) → `reports/triage/<projeto>.yaml` (fora do git) |
 | Reteste | `scripts/retest.py` + `run_audit.py run --baseline <auditoria anterior>` → `retest.md` |
+| Gabarito de laboratório (`vuln-code-snippet`) | `scripts/validate_lab.py` |
+| Resultado da validação no Juice Shop | `docs/VALIDACAO.md` |
 | Casamento de achados entre auditorias | `scripts/matching.py` (fingerprint; senão ferramenta + regra + arquivo, sem a linha) |
 | Explicações em linguagem simples | `config/explanations.yaml` (áreas, "o que pode acontecer" por CWE/categoria, correções-padrão) |
 | Adaptadores | `modules/secrets/gitleaks_adapter.py`, `modules/code_security/semgrep_adapter.py` e `bandit_adapter.py`, `modules/dependency_security/osv_scanner_adapter.py` e `trivy_adapter.py`, `modules/web_security/http_headers_adapter.py` e `zap_adapter.py`, `modules/api_security/schemathesis_adapter.py`, `modules/mobile_security/mobile_config_adapter.py` e `mobsf_adapter.py`, `modules/infrastructure_security/trivy_config_adapter.py`, `checkov_adapter.py`, `kubescape_adapter.py` e `compose_config_adapter.py`, `modules/cloud_security/prowler_adapter.py` |
@@ -171,12 +176,20 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-24 | Casamento: fingerprint; senão ferramenta + regra + arquivo sem a linha; na triagem só sem ambiguidade | Corrigir o código desloca linhas; na dúvida o achado volta a aparecer (falha segura) |
 | 2026-12-24 | Reteste: "corrigido" só se a ferramenta que achou rodou com sucesso; senão "não verificado" | Ausência por falha/escopo não prova correção |
 | 2026-12-24 | Reteste e triagem validados antes de executar qualquer ferramenta e de gastar aprovações | Erro de arquivo não pode consumir aprovação explícita |
+| 2026-12-24 | Juice Shop v20.5.0: código fora do repositório (`C:\Projetos\athos_lab`), app só em 127.0.0.1, desligada no fim | Vulnerável de propósito |
+| 2026-12-24 | Código de saída fora de `OK_EXIT_CODES` é falha mesmo com arquivo gravado | OSV sem rede gravava resultado vazio e parecia "0 achados" |
+| 2026-12-24 | Achados em arquivos de teste ganham `context: test` (vão para o fim, não somem) | 63 dos 74 segredos do Juice Shop estavam em `test/`; segredo real pode vazar em teste |
+| 2026-12-24 | Semgrep continua com `p/default` | Regras extras: 2x ruído e 3x tempo para +1 trecho |
+| 2026-12-24 | `api_testing` no Juice Shop não rodou (só há POST) | Liberar escrita é decisão do Oscar |
 
 ## Próximos passos
 
-1. Fase 8 (validação final): laboratório vulnerável completo (OWASP Juice Shop no Docker),
-   testar todas as ferramentas e permissões, revisar a segurança dos próprios scripts, documentar
-   limitações. Opcional antes: relatórios em HTML.
+1. Fase 8b: o Athos audita o próprio código (Gitleaks, Semgrep, Bandit, OSV) + revisão manual
+   (subprocess, caminhos, montagens Docker, mascaramento); suíte de testes "burlar o modo Guided";
+   documento de limitações e checklist dos critérios da v1.0 (plano oficial §11); o Oscar decide
+   lançar a v1.0.0.
+   Melhorias vistas no Juice Shop (opcionais): ZAP AJAX spider para SPAs; `semgrep.config` com
+   lista (ex.: p/default + p/nodejsscan); relatórios em HTML.
 2. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
    CloudTrail e EC2 (o 1º scan só guardou as falhas, todas de IAM); títulos em português para as
    verificações mais comuns do Prowler; outras regiões/serviços.
@@ -363,3 +376,13 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
   e a segunda lia a saída bruta da primeira (ferramenta que falhou parecia ter rodado); agora a
   pasta ganha sufixo (-2, -3...).
 - Final: 304 testes passaram, nenhum pulado. Versão 0.8.0.
+- PR #14 (7b) com merge; Fase 8 dividida em 8a (Juice Shop) e 8b (autoauditoria + v1.0); 8a aprovada.
+- Baixados: imagem `bkimminich/juice-shop:v20.5.0` (526 MB) e código v20.5.0 em
+  `C:\Projetos\athos_lab\juice-shop-20.5.0`. Autorização em `reports/authorizations/juice-shop.yaml`.
+- Auditoria do código (3 min): 475 apontamentos -> 472 problemas -> 234 ações. Gabarito
+  (`validate_lab.py`): 9 de 35 trechos na linha (26%) + 1 parcial; 19 dos não detectados são falhas
+  de lógica. Bibliotecas vulneráveis de propósito encontradas (jsonwebtoken, express-jwt,
+  sanitize-html, marsdb, notevil, lodash).
+- `dast` contra o container (36 s): 5 achados; o spider do ZAP quase não enxerga a SPA.
+- Bugs do Athos achados e corrigidos: OSV 127 como sucesso (rede caiu na 1ª rodada; na 2ª achou 210),
+  ruído de testes, principais riscos repetidos, texto do cloud_audit no plano, "1 deles foram".

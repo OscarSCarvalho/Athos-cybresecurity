@@ -52,6 +52,7 @@ def _group(members: list[dict]) -> dict:
         "cwe": list(dict.fromkeys(c for m in members for c in m.get("cwe") or [])),
         "tools": tools,
         "multiple_tools": len(tools) > 1,
+        "test_only": all(m.get("context") == "test" for m in members),
     }
 
 

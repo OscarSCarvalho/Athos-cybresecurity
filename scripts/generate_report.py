@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from string import Template
@@ -124,6 +125,8 @@ def _finding_block(f: dict, group: dict) -> str:
         f"| OWASP | {_cell(', '.join(f.get('owasp') or []) or '-')} |",
         f"| Ferramenta | {f['tool']['name']} (`{_cell(f['tool'].get('rule_id'))}`) |",
         f"| Status | {f['status']} / {f['verification']} |",
+        *([f"| Contexto | arquivo de teste/exemplo: confira se é real antes de priorizar |"]
+          if f.get("context") == "test" else []),
     ]
     if group["multiple_tools"]:
         lines.append(f"| Correlação | apontado por {len(group['tools'])} ferramentas "
@@ -278,8 +281,12 @@ def _overview(audit: dict, groups: list[dict], active: set[str]) -> str:
                        for s in SEVERITY_ORDER if gsum["by_severity"][s])
     lines = [f"- **{gsum['total']} problema(s) em aberto**" + (f": {counts}." if counts else ".")]
     if gsum["multiple_tools"]:
-        lines.append(f"- {gsum['multiple_tools']} deles foram apontados por mais de uma ferramenta "
+        lines.append(f"- Apontados por mais de uma ferramenta: {gsum['multiple_tools']} "
                      "(mais confiança de que são reais).")
+    tests = sum(1 for g in groups if g.get("test_only") and is_group_active(g, active))
+    if tests:
+        lines.append(f"- {tests} problema(s) estão só em arquivos de teste ou exemplo: continuam listados, "
+                     "mas vêm por último (confira se os valores são reais).")
     lines.append(f"- As ferramentas fizeram {audit['summary']['total']} apontamento(s); apontamentos "
                  "repetidos sobre o mesmo ponto contam como um problema só.")
     triage = audit.get("triage") or {}
@@ -316,16 +323,32 @@ def _areas(groups: list[dict], explanations: dict) -> str:
     return "\n".join(rows)
 
 
+def _base_title(title: str) -> str:
+    """Título sem o recurso no fim: "Use of plain HTTP. (aws_lb_listener.http)" -> "Use of plain HTTP." """
+    return re.sub(r"\s*\([^()]*\)\s*$", "", title or "").strip()
+
+
 def _top_risks(groups: list[dict], explanations: dict) -> str:
-    relevant = [g for g in groups if g["severity"] in ("Critical", "High", "Medium")][:TOP_RISKS]
-    if not relevant:
+    """Os principais riscos DIFERENTES: o mesmo problema em vários arquivos aparece uma vez, com
+    "+N locais"; arquivos de teste/exemplo só entram se não houver outros."""
+    serious = [g for g in groups if g["severity"] in ("Critical", "High", "Medium")]
+    serious = [g for g in serious if not g.get("test_only")] or serious
+    if not serious:
         return "Nenhum risco crítico, alto ou médio foi apontado."
+    distinct: dict[tuple, list[dict]] = {}
+    for g in serious:
+        # dependências: um risco por pacote ("crypto-js 3.3.0: ..." com várias CVEs aparece uma vez)
+        base = (g["title"].split(":", 1)[0] if g["category"] == "dependency_security"
+                else _base_title(g["title"]))
+        distinct.setdefault((g["category"], base), []).append(g)
     items = []
-    for n, g in enumerate(relevant, 1):
+    for n, same in enumerate(list(distinct.values())[:TOP_RISKS], 1):
+        g = same[0]
         where = f"{g['file']}:{g['start_line']}" if g.get("file") and g.get("start_line") else (g.get("file") or "")
         extra = " — apontado por mais de uma ferramenta" if g["multiple_tools"] else ""
+        more = f" (+{len(same) - 1} outro(s) local(is))" if len(same) > 1 else ""
         items.append(f"{n}. **[{SEVERITY_PT[g['severity']]}] {_area(g['category'], explanations)}:** "
-                     f"{_text(g['title'])}" + (f" (`{_text(where)}`)" if where else "") + extra + "\n"
+                     f"{_text(g['title'])}" + (f" (`{_text(where)}`)" if where else "") + more + extra + "\n"
                      f"   - *O que pode acontecer:* {explain(g, explanations)}")
     return "\n".join(items)
 
@@ -333,9 +356,10 @@ def _top_risks(groups: list[dict], explanations: dict) -> str:
 def _first_actions(actions: list[dict]) -> str:
     if not actions:
         return "Nenhuma ação necessária a partir das ferramentas executadas."
+    first = ([a for a in actions if not a.get("test_only")] or actions)[:FIRST_ACTIONS]
     items = [f"{n}. **{a['priority']} ({PRIORITY_LABEL[a['priority']]}):** {_text(a['title'])}"
              + (f" — resolve {len(a['finding_ids'])} apontamento(s)" if len(a["finding_ids"]) > 1 else "")
-             for n, a in enumerate(actions[:FIRST_ACTIONS], 1)]
+             for n, a in enumerate(first, 1)]
     rest = len(actions) - FIRST_ACTIONS
     if rest == 1:
         items.append("\nA outra ação está no plano de remediação.")

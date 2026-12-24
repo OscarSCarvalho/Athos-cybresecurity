@@ -2,6 +2,28 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.9.0] - 2026-12-24 — Fase 8a: Validação contra o OWASP Juice Shop
+
+### Adicionado
+- `docs/VALIDACAO.md`: resultado do Athos contra o OWASP Juice Shop v20.5.0 (código-fonte e
+  aplicação rodando só em 127.0.0.1): 475 apontamentos, 26% dos trechos vulneráveis marcados
+  encontrados na linha, bibliotecas vulneráveis de propósito encontradas, limitações medidas.
+- `scripts/validate_lab.py`: gabarito de laboratório a partir das marcações `vuln-code-snippet`
+  (linha / trecho / não detectado / fora do alcance).
+- Achados em arquivos de teste/exemplo ganham `context: test` (`is_test_path` em `common.py`):
+  continuam no relatório, mas vêm por último no plano de ações e ficam fora dos "principais
+  riscos" e das "primeiras ações" do executivo quando há outros.
+
+### Corrigido
+- **Código de saída de erro com arquivo gravado era tratado como sucesso.** O OSV-Scanner sem
+  acesso ao OSV.dev saiu com 127 e gravou `{"results": []}`, e a auditoria dizia "0 achados".
+  Agora qualquer código fora de `OK_EXIT_CODES` é falha (ZAP: 0 e 2).
+- Relatório executivo: os "principais riscos" eram o mesmo problema em várias cópias de arquivo;
+  agora são riscos diferentes, com "+N outros locais", e dependências agrupadas por pacote.
+- O plano dizia que `cloud_audit` precisa de "URL do alvo" e não explicava que audita uma conta
+  real; texto corrigido.
+- "1 deles foram apontados…" no executivo.
+
 ## [0.8.0] - 2026-12-24 — Fase 7b: Triagem de falsos positivos e reteste
 
 ### Adicionado

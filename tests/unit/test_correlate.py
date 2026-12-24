@@ -63,3 +63,9 @@ def test_todo_achado_fica_em_exatamente_um_grupo(vulnerable_app):
 def test_lista_vazia():
     assert correlate([]) == []
     assert summarize_groups([])["total"] == 0
+
+
+def test_grupo_so_de_teste():
+    groups = correlate([_f("a", "semgrep", file="test/x.ts", context="test"),
+                        _f("b", "bandit", file="test/x.ts", context="test"), _f("c", "semgrep", file="app.py")])
+    assert [g["test_only"] for g in groups] == [True, False]

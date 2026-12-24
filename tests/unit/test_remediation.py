@@ -102,3 +102,11 @@ def test_iac_real_mesma_falha_em_varios_arquivos_e_uma_acao(tmp_path):
     assert sorted(i for a in actions for i in a["finding_ids"]) == sorted(f["id"] for f in findings)
     assert len(actions) <= len(findings)
     assert actions == sorted(actions, key=lambda a: a["priority"])
+
+
+def test_acao_so_de_teste_vem_depois_na_mesma_prioridade():
+    real = _f("real", line=5)
+    fake = _f("fake", line=6, file="test/a.py", context="test")
+    actions = build_actions([fake, real], fixes=FIXES)
+    assert [a["test_only"] for a in actions] == [False, True]
+    assert any("arquivos de teste" in n for n in actions[1]["notes"])
