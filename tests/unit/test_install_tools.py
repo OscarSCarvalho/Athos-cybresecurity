@@ -61,12 +61,12 @@ def test_install_executa_so_o_que_falta_e_registra(monkeypatch, tmp_path):
         return 0, ""
 
     log = tmp_path / "install-log.jsonl"
-    results = it.install(["gitleaks", "trivy", "semgrep"], runner=runner, log_path=log, env=WIN)
+    results = it.install(["gitleaks", "trivy", "apktool"], runner=runner, log_path=log, env=WIN)
     status = {r["tool"]: r["status"] for r in results}
-    assert status == {"gitleaks": "already_installed", "trivy": "installed", "semgrep": "manual"}
+    assert status == {"gitleaks": "already_installed", "trivy": "installed", "apktool": "manual"}
     assert len(calls) == 1 and calls[0][:2] == ["winget", "install"]
     events = [json.loads(line)["event"] for line in log.read_text(encoding="utf-8").splitlines()]
-    assert events == ["install_manual", "install_started", "install_finished"]   # ordem do catálogo
+    assert events == ["install_started", "install_finished", "install_manual"]   # ordem do catálogo
 
 
 def test_falha_de_instalacao_e_mascarada(monkeypatch, tmp_path):

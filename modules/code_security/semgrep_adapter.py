@@ -1,14 +1,18 @@
 """Adaptador Semgrep CE: análise estática (SAST).
 
+Roda pela imagem Docker oficial, sem rede e só leitura (scripts/semgrep_scan.py); as regras do
+registro são baixadas antes, fora do container.
+
 Limitação conhecida: o Semgrep CE tem cobertura limitada entre arquivos/funções.
 Ausência de achados NÃO significa ausência de vulnerabilidades.
 """
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
-from scripts.common import finding_id, redact, relative_to, sha256
+from scripts.common import ENGINE_ROOT, finding_id, redact, relative_to, sha256
 
 TOOL = "semgrep"
 TOOL_CODE = "SG"
@@ -18,10 +22,31 @@ CATEGORY = "code_security"
 _CWE_RE = re.compile(r"CWE-(\d+)")
 
 
+_KEEP_RESULT = ("check_id", "path", "start", "end")
+_KEEP_EXTRA = ("message", "metadata", "severity", "engine_kind")
+
+
 def build_command(binary: str, target: Path, raw_path: Path, settings: dict) -> list[str]:
     config = settings.get("semgrep", {}).get("config", "p/default")
-    return [binary, "scan", "--config", str(config), "--json", "--output", str(raw_path),
-            "--metrics", "off", "--disable-version-check", "--quiet", str(target)]
+    return [sys.executable, str(ENGINE_ROOT / "scripts" / "semgrep_scan.py"), str(target),
+            "--output", str(raw_path), "--config", str(config), "--docker", binary]
+
+
+def sanitize_raw(raw: dict | None) -> dict | None:
+    """Guarda só o essencial. Ficam de fora extra.lines, extra.fix e metavars, que podem copiar
+    trechos do código (com segredos, se houver), e os tempos de execução."""
+    if not isinstance(raw, dict):
+        return raw
+    results = []
+    for item in raw.get("results", []):
+        extra = item.get("extra") or {}
+        results.append({**{k: item.get(k) for k in _KEEP_RESULT},
+                        "extra": {k: extra.get(k) for k in _KEEP_EXTRA if k in extra}})
+    errors = [{"type": e.get("type"), "level": e.get("level"), "message": redact(str(e.get("message", "")))[:500],
+               "path": e.get("path")} for e in raw.get("errors", []) if isinstance(e, dict)]
+    return {"version": raw.get("version"), "athos_rules": raw.get("athos_rules"), "results": results,
+            "errors": errors, "paths": raw.get("paths"),
+            "skipped_rules": len(raw.get("skipped_rules") or [])}
 
 
 def _as_list(value) -> list:
@@ -30,9 +55,14 @@ def _as_list(value) -> list:
     return value if isinstance(value, list) else [value]
 
 
-def normalize(raw: dict | None, target: Path, severity_cfg: dict, tool_version: str | None = None) -> list[dict]:
+def tool_version(raw) -> str | None:
+    version = raw.get("version") if isinstance(raw, dict) else None
+    return str(version) if version else None
+
+
+def normalize(raw: dict | None, target: Path, severity_cfg: dict, tool_version_: str | None = None) -> list[dict]:
     mapping = severity_cfg.get("tool_mapping", {}).get(TOOL, {})
-    version = tool_version or (raw or {}).get("version")
+    version = tool_version(raw) or tool_version_
     findings = []
     for item in (raw or {}).get("results", []):
         extra = item.get("extra", {})

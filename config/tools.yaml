@@ -28,19 +28,22 @@ tools:
     category: code_security
     operation: sast
     module: modules.code_security.semgrep_adapter
-    binary: semgrep
+    binary: docker
+    via_docker: true          # imagem oficial, sem rede e só leitura (scripts/semgrep_scan.py)
+    docker_image: "semgrep/semgrep:1.189.0"
     version_args: [--version]
-    license: LGPL-2.1 (Semgrep CE)
+    license: LGPL-2.1 (Semgrep CE); regras do registro sob a Semgrep Rules License v1.0
     implemented: true
     triggers: [python, javascript, typescript, java, go, csharp, php, ruby, kotlin, swift, rust, scala, c_cpp]
     install:
-      windows: "Use WSL2: pip install semgrep  (suporte nativo no Windows é limitado)"
-      linux: "pip install semgrep"
-      docker: "docker run -v ${PWD}:/src semgrep/semgrep semgrep scan --config p/default"
+      windows: "Docker Desktop + docker pull semgrep/semgrep:1.189.0 (~1,6 GB)"
+      linux: "Docker + docker pull semgrep/semgrep:1.189.0"
+      docker: "docker pull semgrep/semgrep:1.189.0"
     install_cmd:
-      linux: [pip, install, semgrep]
-    notes: "Cobertura limitada em análises entre arquivos/funções. Não é garantia de detecção completa."
-    last_validated: "2026-12-20"
+      windows: [docker, pull, "semgrep/semgrep:1.189.0"]
+      linux: [docker, pull, "semgrep/semgrep:1.189.0"]
+    notes: "Só o Semgrep CE gratuito: sem login, sem token e sem o motor pago (Semgrep Pro). As regras do registro (p/default) são baixadas antes do scan; o container roda sem rede. Cobertura limitada em análises entre arquivos/funções."
+    last_validated: "2026-12-24"
 
   bandit:
     category: code_security

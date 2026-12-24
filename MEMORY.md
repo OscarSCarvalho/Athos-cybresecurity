@@ -21,6 +21,10 @@ humana registrada.
 
 ## Onde paramos
 
+**2026-12-24: Semgrep passou a rodar pelo Docker (versão 0.6.1, branch `semgrep-docker`).** O teste
+real do Semgrep, antes sempre pulado no Windows, agora roda: 248 testes, nenhum pulado. Próximo
+passo combinado: Fase 7 (relatórios e inteligência).
+
 **Fase 5b (cloud real com Prowler) concluída em 2026-12-23, versão 0.6.0.** Merge do PR #10
 (branch `fase-5b-cloud`) na `main` feito pelo Oscar em 2026-12-23 (commit `9a1e7a7`).
 Primeiro scan real feito na conta AWS de laboratório (perfil `athos-prowler`, us-east-1, serviços
@@ -34,6 +38,7 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 - [x] Branch `fase-5a-iac` enviada e PR #8 com merge na `main`.
 - [x] Branch `fase-5b-cloud` enviada e PR #10 com merge na `main`.
 - [ ] Teste contra o OWASP Juice Shop: adiado por decisão do Oscar (2026-12-23).
+- [ ] Branch `semgrep-docker`: enviar e abrir PR (aguardando o Oscar).
 
 ## Status por fase
 
@@ -65,6 +70,7 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | Verificação de manifestos mobile (embutida) | `scripts/mobile_check.py` (AndroidManifest, Network Security Config, build.gradle, Info.plist) |
 | MobSF em Docker sem rede | `scripts/mobsf_scan.py` (`--network none`, API chamada por dentro do container) |
 | Checkov em Docker sem rede | `scripts/checkov_scan.py` (projeto montado só leitura, sem scanner de segredos) |
+| Semgrep em Docker sem rede | `scripts/semgrep_scan.py` (regras do registro baixadas antes pelo Python; container sem rede, projeto e regras só leitura) |
 | Verificação de docker-compose (embutida) | `scripts/compose_check.py` |
 | Catálogo de equivalências de IaC | `modules/infrastructure_security/iac.py` (43 verificações; Checkov/Trivy/Kubescape) |
 | Verificação de cabeçalhos HTTP (embutida) | `scripts/http_check.py` |
@@ -74,7 +80,7 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | Laboratório local para testes web | `tests/fixtures/lab_server.py` (127.0.0.1, porta livre) |
 | Laboratório de IaC | `tests/fixtures/projects/vulnerable_infra` (Dockerfile, compose, Terraform AWS, Kubernetes) |
 | Laboratório mobile | `tests/fixtures/projects/vulnerable_android_app`, `vulnerable_ios_app` e `tests/fixtures/build_lab_apk.py` (compila o APK com o SDK local, sem Gradle) |
-| Testes (234) | `tests/` — rodar com `python -m pytest` |
+| Testes (248) | `tests/` — rodar com `python -m pytest` |
 
 Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário → autorização gravada em
 `reports/authorizations/<projeto>.yaml` → `run_audit.py run <pasta> --authorization ...` →
@@ -140,15 +146,20 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-23 | Regiões e serviços validados (só letras minúsculas, números e hífen) | Um valor da aprovação nunca vira opção do Prowler (ex.: `--fixer`) |
 | 2026-12-23 | Título do achado de cloud = mensagem do Prowler (o problema), não o título da verificação (o estado desejado) | O título do Prowler soava como o contrário do problema |
 | 2026-12-23 | Saída bruta do Prowler guarda contagem PASS/FAIL/MANUAL total e por serviço, IDs que passaram e só as falhas (sem `resources[].data`) | A configuração completa dos recursos pode ter dados sensíveis |
+| 2026-12-24 | Semgrep pela imagem Docker oficial, versão fixa (`semgrep/semgrep:1.189.0`) | No Windows o Semgrep não roda direto; o Docker já é usado por Checkov/MobSF/Prowler |
+| 2026-12-24 | Regras do registro baixadas pelo Python antes; o container do scan roda sem rede | O código do projeto nunca fica num container com rede |
+| 2026-12-24 | Saída bruta do Semgrep sem `lines`, `fix`, `metavars` e tempos; leva `athos_rules` (SHA-256 e nº de regras) | Trechos de código podem ter segredos; auditoria reproduzível |
 
 ## Próximos passos
 
-1. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
+1. Fase 7 (relatórios e inteligência): relatório executivo, correlação e reteste. Visto no teste do
+   Semgrep (2026-12-24): a mesma linha recebe vários achados (ex.: 3 regras do Semgrep + 1 do
+   Bandit para o mesmo `shell=True`); a correlação deve juntar isso.
+2. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
    CloudTrail e EC2 (o 1º scan só guardou as falhas, todas de IAM); títulos em português para as
    verificações mais comuns do Prowler; outras regiões/serviços.
-2. Análise de imagens Docker prontas (`trivy image`): definir a aprovação (nome da imagem local).
-3. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
-4. Semgrep: agora dá para rodar via Docker (`semgrep/semgrep`) em vez do WSL2; avaliar.
+3. Análise de imagens Docker prontas (`trivy image`): definir a aprovação (nome da imagem local).
+4. Teste completo contra o OWASP Juice Shop (adiado; agora dá para rodar no Docker).
 5. Pendências da Fase 3 para depois: scan ativo do ZAP (`specific` + laboratório), testes
    autenticados (ZAP/Schemathesis com login), testes de TLS (testssl.sh).
 6. Pendências da Fase 4 para depois: análise mobile dinâmica (MobSF + emulador/Frida), teste com
@@ -159,7 +170,13 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 
 - O Semgrep ignora pastas `tests/` por padrão; os testes copiam o app vulnerável para uma
   pasta temporária.
-- No Windows, Semgrep roda melhor no WSL2.
+- Semgrep 1.189.0 pela imagem `semgrep/semgrep:1.189.0` (~1,6 GB; rótulo `athos=semgrep`). O rótulo
+  da imagem aponta para o repositório `semgrep-proprietary`, mas sem login o motor é o gratuito
+  (`engine_kind: OSS` na saída). Sem login o Semgrep devolve `"requires login"` em `extra.lines`.
+  O registro (`https://semgrep.dev/c/p/default`) responde sem login (2,5 MB, 1.074 regras; Semgrep
+  Rules License v1.0, uso interno permitido). O Semgrep prefixa o ID da regra com o nome da pasta
+  das regras (`athos_rules.`); o script remove. Scan do app de laboratório: ~21 s.
+- O Docker cria uma pasta vazia no host quando o caminho montado não existe: conferir antes.
 - O nome real do repositório é `Athos-cybresecurity` (com "cybre"); o plano original usava
   `athos-cybersecurity-engine`. Renomear é opcional.
 - Na máquina do Oscar o repositório está em `C:\Projetos\athos_Cybersecurity\Athos-cybresecurity`;
@@ -288,3 +305,16 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Final: 234 testes (233 passaram, 1 pulado: execução real do Semgrep).
 - PR #10 aberto e com merge na `main` pelo Oscar (commit `9a1e7a7`); testes na `main`: 233
   passaram, 1 pulado. MEMORY.md atualizado via PR próprio (branch `memory-fase-5b-merge`).
+
+### 2026-12-24
+- Oscar retomou o projeto e escolheu rodar o Semgrep pelo Docker antes da Fase 7.
+- Docker Desktop estava desligado; ligado. Imagem `semgrep/semgrep:1.189.0` baixada (aprovada pelo
+  Oscar ao escolher o item; licença LGPL-2.1, sem cadastro).
+- Branch `semgrep-docker`: `scripts/semgrep_scan.py`, adaptador com `sanitize_raw`/`tool_version`,
+  `tools.yaml` via Docker, dica do WSL2 removida, testes unitários novos e teste real reativado.
+- Achados no caminho: o Docker criou uma pasta vazia ao montar um caminho inexistente (o script
+  agora confere antes); o ID da regra vinha com o prefixo da pasta montada; a versão sairia como
+  "via Docker".
+- Teste real com `p/default` no app de laboratório: 28 s, 10 achados do Semgrep + 4 do Bandit,
+  segredo ausente de todos os arquivos, nenhum container sobrando.
+- Final: 248 testes passaram, nenhum pulado. Versão 0.6.1.
