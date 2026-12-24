@@ -7,8 +7,8 @@ O Claude é o **cérebro** (planeja, coordena, interpreta). As **ferramentas** f
 verificações técnicas. Toda execução segue o **modo Guided**: nada sensível roda sem
 autorização registrada.
 
-> Versão 0.10.0 — Fase 8 (validação final). Critérios da v1.0 em
-> [`docs/CRITERIOS_V1.md`](docs/CRITERIOS_V1.md). Disponível: inventário tecnológico, verificação e
+> **Versão 1.0.0** (2026-12-24). Critérios da v1.0 com evidências em
+> [`docs/CRITERIOS_V1.md`](docs/CRITERIOS_V1.md); limitações em [`docs/LIMITACOES.md`](docs/LIMITACOES.md). Disponível: inventário tecnológico, verificação e
 > instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE pelo Docker
 > e Bandit), dependências vulneráveis (OSV-Scanner e Trivy), verificação de manifestos Android/iOS,
 > análise de Dockerfile, docker-compose, Terraform e Kubernetes (Trivy, Checkov, Kubescape) e, com

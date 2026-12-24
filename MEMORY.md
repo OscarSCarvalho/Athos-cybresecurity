@@ -21,10 +21,10 @@ humana registrada.
 
 ## Onde paramos
 
-**2026-12-24: Fase 8 concluída (versão 0.10.0).** 8a (Juice Shop, `docs/VALIDACAO.md`) com merge no
-PR #15 (commit `1ae93e4`); 8b (autoauditoria, `tests/security/`, `docs/SEGURANCA.md`,
-`docs/CRITERIOS_V1.md`, `docs/LIMITACOES.md`) na branch `fase-8b-autoauditoria`. Os 17 critérios da
-v1.0 estão cumpridos (3 parcialmente). **Pendente: o Oscar decidir se lança a v1.0.0.**
+**2026-12-24: versão 1.0.0 lançada (aprovação do Oscar).** Fase 8 concluída: 8a (Juice Shop,
+`docs/VALIDACAO.md`, PR #15) e 8b (autoauditoria, `tests/security/`, `docs/SEGURANCA.md`,
+`docs/CRITERIOS_V1.md`, `docs/LIMITACOES.md`, PR #16, commit `32c13fb`). Versão 1.0.0 na branch
+`release-v1.0.0`; a tag `v1.0.0` é criada depois do merge.
 
 **Fase 5b (cloud real com Prowler) concluída em 2026-12-23, versão 0.6.0.** Merge do PR #10
 (branch `fase-5b-cloud`) na `main` feito pelo Oscar em 2026-12-23 (commit `9a1e7a7`).
@@ -42,8 +42,9 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 - [x] Branch `fase-7a-relatorios` enviada e PR #13 com merge na `main` (2026-12-24).
 - [x] Branch `fase-7b-triagem-reteste` enviada e PR #14 com merge na `main` (2026-12-24).
 - [x] Branch `fase-8a-juice-shop` enviada e PR #15 com merge na `main` (2026-12-24).
-- [ ] Branch `fase-8b-autoauditoria`: enviar e abrir PR (aguardando o Oscar).
-- [ ] Oscar: decidir se lança a v1.0.0 (checklist em `docs/CRITERIOS_V1.md`).
+- [x] Branch `fase-8b-autoauditoria` enviada e PR #16 com merge na `main` (2026-12-24).
+- [x] Oscar aprovou o lançamento da v1.0.0 (2026-12-24).
+- [ ] Branch `release-v1.0.0`: PR com a versão 1.0.0; depois do merge, criar a tag `v1.0.0`.
 - [x] Teste contra o OWASP Juice Shop feito na Fase 8a (2026-12-24).
 
 ## Status por fase
@@ -60,7 +61,7 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 | 7a. Relatórios | ✅ Concluída (2026-12-24, PR #13) | Correlação, relatório executivo, plano de remediação |
 | 7b. Triagem e reteste | ✅ Concluída (2026-12-24, PR #14) | Triagem (falso positivo/confirmado/risco aceito), reteste com `--baseline` |
 | 8a. Validação (Juice Shop) | ✅ Concluída (2026-12-24, PR #15) | `docs/VALIDACAO.md`, gabarito, 5 correções |
-| 8b. Autoauditoria e v1.0 | ✅ Concluída (2026-12-24, branch `fase-8b-autoauditoria`) | `docs/SEGURANCA.md`, `tests/security/` (42), `docs/CRITERIOS_V1.md`, `docs/LIMITACOES.md` |
+| 8b. Autoauditoria e v1.0 | ✅ Concluída (2026-12-24, PR #16) | `docs/SEGURANCA.md`, `tests/security/` (42), `docs/CRITERIOS_V1.md`, `docs/LIMITACOES.md` |
 
 ## O que existe hoje (Fases 1 a 5b)
 
@@ -190,10 +191,11 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 | 2026-12-24 | XML do projeto auditado com `<!ENTITY` é recusado | A "bomba de entidades" era expandida pelo Python atual |
 | 2026-12-24 | Adaptadores só de `modules.` | Configuração não pode carregar módulo qualquer |
 | 2026-12-24 | Suíte de segurança conferida por sabotagem | Teste de segurança que só passa não prova nada |
+| 2026-12-24 | Lançar a v1.0.0 (mesmo código da 0.10.0) | Decisão do Oscar: 17 critérios cumpridos, 3 parciais, limitações documentadas |
 
 ## Próximos passos
 
-1. Oscar decide se lança a v1.0.0 (tag + versão 1.0.0 no settings/CHANGELOG/README).
+1. Depois do merge da `release-v1.0.0`: criar a tag `v1.0.0` (e o release no GitHub).
    Depois da v1.0 (opcionais): ZAP AJAX spider para SPAs; `semgrep.config` com lista (ex.:
    p/default + p/nodejsscan); relatórios em HTML; travar versões em `requirements.txt`.
 2. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
@@ -400,3 +402,5 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
   (checagens desligadas) fez 16 falharem; com o código normal, todos passam.
 - Docs: `docs/SEGURANCA.md`, `docs/CRITERIOS_V1.md` (17/17, 3 parciais), `docs/LIMITACOES.md`.
 - Final: 375 testes passaram, nenhum pulado. Versão 0.10.0.
+- Chave de acesso do IAM `athos-prowler` excluída pelo Oscar (a AWS responde InvalidClientTokenId).
+- PR #16 (8b) com merge; o Oscar aprovou o lançamento da v1.0.0. Branch `release-v1.0.0` com a versão.

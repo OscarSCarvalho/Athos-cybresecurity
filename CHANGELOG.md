@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [1.0.0] - 2026-12-24 — Primeira versão estável
+
+Lançamento aprovado pelo Oscar. Mesmo código da 0.10.0; esta entrada marca a versão 1.0.
+
+- Os 17 critérios da v1.0 do plano oficial estão cumpridos, com evidências em
+  `docs/CRITERIOS_V1.md` (web/API, mobile e cloud parcialmente; limitações em `docs/LIMITACOES.md`).
+- Validado contra o OWASP Juice Shop (`docs/VALIDACAO.md`) e contra o próprio código
+  (`docs/SEGURANCA.md`); 375 testes, incluindo 42 de "burlar o modo Guided".
+- Fora da v1.0 (decisões registradas): Fase 6 (Wazuh, Falco, Suricata, Zeek), scan ativo e
+  exploração, análise mobile dinâmica, testes autenticados, TLS, AJAX spider, outras clouds,
+  relatórios em HTML.
+
 ## [0.10.0] - 2026-12-24 — Fase 8b: Segurança do próprio Athos e critérios da v1.0
 
 ### Adicionado

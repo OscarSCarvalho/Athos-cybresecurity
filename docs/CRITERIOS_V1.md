@@ -1,7 +1,8 @@
 # Critérios da versão 1.0 — checklist com evidências
 
 Os critérios são os da seção 11 do [plano oficial](PLANO_OFICIAL.md). Cada um tem a evidência de
-que foi cumprido e, quando houver, a limitação. Situação em 2026-12-24 (versão 0.10.0).
+que foi cumprido e, quando houver, a limitação. Situação em 2026-12-24 (versão 0.10.0, lançada
+como 1.0.0).
 
 | # | Critério | Situação | Evidência | Limitação |
 | --- | --- | --- | --- | --- |
@@ -35,4 +36,5 @@ limitações documentadas em [LIMITACOES](LIMITACOES.md).
 
 ## Decisão
 
-Lançar a versão **1.0.0** é decisão do responsável pelo projeto (Oscar).
+Lançar a versão **1.0.0** era decisão do responsável pelo projeto: o Oscar aprovou o lançamento
+em 2026-12-24, com os 17 critérios cumpridos (3 parcialmente) e as limitações documentadas.
