@@ -17,6 +17,8 @@ from modules.web_security.web import CHECKS, ZAP_TO_CHECK, build_finding, strip_
 TOOL = "zap"
 TOOL_CODE = "ZAP"
 OPERATION = "dast"
+# Modo automático do ZAP: 0 = ok, 1 = erro num job, 2 = só avisos (o relatório é válido).
+OK_EXIT_CODES = {0, 2}
 CATEGORY = "web_security"
 TARGET_KIND = "url"
 

@@ -320,3 +320,29 @@ def test_duas_auditorias_no_mesmo_segundo_nao_dividem_a_pasta(vulnerable_app, va
     assert first.name == "20261224-120000-vapp" and second.name == "20261224-120000-vapp-2"
     a2 = json.loads((second / "findings.json").read_text(encoding="utf-8"))
     assert {r["status"] for r in a2["tool_results"]} == {"failed"}       # não leu a saída da primeira
+
+
+def test_codigo_de_saida_de_erro_e_falha_mesmo_com_arquivo_gravado(vulnerable_app, valid_auth, tools_installed, tmp_path):
+    """Visto no Juice Shop (Fase 8a): sem acesso ao OSV.dev, o OSV-Scanner sai com 127 e grava
+    {"results": []}. Isso não pode virar "sucesso, 0 achados"."""
+    def runner(cmd, timeout):
+        if "osv-scanner" in cmd[0]:
+            out = cmd[cmd.index("--output-file") + 1]
+            with open(out, "w", encoding="utf-8") as fh:
+                json.dump({"results": []}, fh)
+            return 127, "Error running vulnmatch/osvdev enricher: max retries exceeded"
+        return 0, ""
+    out = ra.run_audit(vulnerable_app, valid_auth, operations=["dependency_scan"], output_dir=tmp_path, runner=runner)
+    audit = json.loads((out / "findings.json").read_text(encoding="utf-8"))
+    osv = next(r for r in audit["tool_results"] if r["tool"] == "osv-scanner")
+    assert osv["status"] == "failed" and osv["exit_code"] == 127
+    assert "127" in osv["error"] and "max retries" in osv["error"]
+    assert "Resultado incompleto" in (out / "executive.md").read_text(encoding="utf-8")
+
+
+def test_plano_explica_que_cloud_audit_e_conta_real(tmp_path):
+    """Visto no Juice Shop: Terraform AWS no projeto fazia o plano sugerir cloud_audit "com URL do alvo"."""
+    (tmp_path / "main.tf").write_text('provider "aws" {\n  region = "us-east-1"\n}\n', encoding="utf-8")
+    text = ra.format_plan(ra.build_plan(tmp_path))
+    assert "audita uma conta REAL" in text
+    assert "cloud_audit" not in next((line for line in text.splitlines() if "só com URL do alvo" in line), "")

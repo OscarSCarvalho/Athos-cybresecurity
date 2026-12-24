@@ -49,6 +49,11 @@
       }
     },
     "status": {"type": "string", "enum": ["Open", "Confirmed", "False Positive", "Accepted Risk", "Fixed", "Retested"]},
+    "context": {
+      "type": ["string", "null"],
+      "enum": ["test", null],
+      "description": "test = arquivo de teste/exemplo (pasta test/, fixtures/, *.spec.ts...): vai para o fim da fila, não some."
+    },
     "triage": {
       "type": ["object", "null"],
       "description": "Decisão humana registrada em reports/triage/<projeto>.yaml (scripts/triage.py).",

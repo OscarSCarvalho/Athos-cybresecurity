@@ -116,6 +116,10 @@ def build_actions(findings: list[dict], groups: list[dict] | None = None,
             title = primary["title"]
             text = _recommendation(members, cwes, fixes)
         locations = sorted({location(m) for m in members})
+        test_only = all(m.get("context") == "test" for m in members)
+        if test_only:
+            notes.append("Só em arquivos de teste/exemplo: confira se o valor ou a configuração é real "
+                         "antes de priorizar.")
         actions.append({
             "priority": priority(severity, category),
             "severity": severity,
@@ -128,8 +132,9 @@ def build_actions(findings: list[dict], groups: list[dict] | None = None,
             "problems": len(b["groups"]),
             "finding_ids": [m["id"] for m in members],
             "cves": sorted({m["cve"] for m in members if m.get("cve")}),
+            "test_only": test_only,
         })
-    actions.sort(key=lambda a: (a["priority"], SEVERITY_ORDER.index(a["severity"]),
+    actions.sort(key=lambda a: (a["priority"], a["test_only"], SEVERITY_ORDER.index(a["severity"]),
                                 -a["problems"], -len(a["finding_ids"]), a["title"]))
     for n, a in enumerate(actions, 1):
         a["id"] = f"ACT-{n:02d}"

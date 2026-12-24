@@ -36,7 +36,7 @@ from scripts.authorization import (AuthorizationError, check_explicit, check_exp
                                    resolve_target_file, url_in_scope)
 from scripts.check_tools import check_tool, environment_info, tool_env  # noqa: E402
 from scripts.common import (ENGINE_ROOT, AuditLogger, load_config, redact, relative_to,  # noqa: E402
-                            slug, utc_now, validate, write_json)
+                            is_test_path, slug, utc_now, validate, write_json)
 from scripts.detect_stack import detect_stack, recommend_tools  # noqa: E402
 from scripts.export_sarif import to_sarif  # noqa: E402
 from scripts.correlate import correlate, summarize_groups  # noqa: E402
@@ -136,10 +136,14 @@ def format_plan(plan: dict) -> str:
     lines += ["", f"Operações que precisam da sua autorização inicial: {ops}",
               "Nada será executado antes da aprovação registrada em config/authorization.yaml."]
     explicit = plan.get("explicit_operations") or []
-    dynamic = [op for op in explicit if op != "mobile_reversing"]
+    dynamic = [op for op in explicit if op not in ("mobile_reversing", "cloud_audit")]
     if dynamic:
         lines += [f"Testes dinâmicos possíveis ({', '.join(dynamic)}): só com URL do alvo "
                   "e aprovação explícita de uso único, pedida a cada execução."]
+    if "cloud_audit" in explicit:
+        lines.append("Auditoria de conta cloud (cloud_audit, Prowler): sugerida porque o projeto usa cloud, "
+                     "mas audita uma conta REAL (perfil + número da conta), não os arquivos do projeto. "
+                     "Só com aprovação explícita de uso único; ignore se não houver conta a auditar.")
     if "mobile_reversing" in explicit:
         lines.append("Análise de pacote mobile (mobile_reversing, MobSF): só com o arquivo APK/IPA e "
                      "aprovação explícita de uso único (caminho + SHA-256).")
@@ -315,9 +319,11 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         try:
             code, stderr = runner(cmd, timeout)
             result["exit_code"] = code
+            # Código de saída fora do esperado é falha MESMO com arquivo gravado: o OSV-Scanner sem
+            # acesso ao OSV.dev sai com 127 e grava um resultado vazio, que pareceria "0 achados".
+            if code not in getattr(adapter, "OK_EXIT_CODES", {0}):
+                raise RuntimeError(f"código de saída {code}: {stderr.strip()[-500:] or 'sem mensagem'}")
             raw = json.loads(raw_path.read_text(encoding="utf-8") or "null") if raw_path.exists() else None
-            if raw is None and code not in getattr(adapter, "OK_EXIT_CODES", {0}):
-                raise RuntimeError(stderr.strip()[-500:] or f"código de saída {code}")
             if hasattr(adapter, "sanitize_raw") and raw is not None:
                 raw = adapter.sanitize_raw(raw)
                 write_json(raw_path, raw)
@@ -339,6 +345,9 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         tool_results.append(result)
 
     findings = sort_findings(dedupe(findings))
+    for f in findings:      # arquivo de teste/exemplo: continua no relatório, mas vai para o fim da fila
+        if is_test_path(f.get("file")):
+            f["context"] = "test"
     groups = correlate(findings)
     triage = triage_mod.apply(findings, groups, decisions) if decisions else None
     active = {f["id"] for f in findings if triage_mod.is_active(f)}

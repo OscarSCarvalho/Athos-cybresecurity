@@ -27,7 +27,8 @@ def build_command(binary, target, raw_path, settings) -> list[str]: ...
 def normalize(raw, target, severity_cfg, tool_version=None) -> list[dict]: ...
 
 # Opcionais
-OK_EXIT_CODES = {0, 1}      # códigos aceitos quando não há arquivo bruto (padrão: {0})
+OK_EXIT_CODES = {0, 1}      # códigos de saída de sucesso (padrão: {0}); qualquer outro = falha,
+                            # mesmo que a ferramenta tenha gravado um arquivo (pode estar vazio)
 def sanitize_raw(raw): ...  # limpa a saída bruta antes de gravá-la (ex.: tirar trechos de código)
 TARGET_KIND = "url"         # adaptadores web: recebem a URL aprovada em vez da pasta do projeto
 TARGET_KIND = "file"        # adaptadores de pacote (MobSF): recebem o arquivo aprovado (APK/IPA)

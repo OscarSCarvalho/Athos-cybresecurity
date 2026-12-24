@@ -7,7 +7,7 @@ O Claude é o **cérebro** (planeja, coordena, interpreta). As **ferramentas** f
 verificações técnicas. Toda execução segue o **modo Guided**: nada sensível roda sem
 autorização registrada.
 
-> Versão 0.8.0 — Fase 7 (inteligência e relatórios). Disponível: inventário tecnológico, verificação e
+> Versão 0.9.0 — Fase 8a (validação contra o OWASP Juice Shop). Disponível: inventário tecnológico, verificação e
 > instalação guiada de ferramentas, detecção de segredos (Gitleaks), SAST (Semgrep CE pelo Docker
 > e Bandit), dependências vulneráveis (OSV-Scanner e Trivy), verificação de manifestos Android/iOS,
 > análise de Dockerfile, docker-compose, Terraform e Kubernetes (Trivy, Checkov, Kubescape) e, com
@@ -192,7 +192,7 @@ schemas/              finding / audit / tool-result (JSON Schema 2020-12)
 scripts/              detect_stack, check_tools, install_tools, run_audit, normalize_results,
                       generate_report, export_sarif, http_check, mobile_check, mobsf_scan,
                       checkov_scan, compose_check, semgrep_scan, prowler_scan, correlate,
-                      remediation, matching, triage, retest
+                      remediation, matching, triage, retest, validate_lab
 modules/              adaptadores por especialidade (secrets, code_security, dependency_security,
                       web_security, api_security, mobile_security, infrastructure_security,
                       cloud_security)
@@ -227,7 +227,14 @@ Terraform (AWS) e Kubernetes propositalmente inseguros, que só são lidos (nada
 
 ## Limitações
 
-- Auditoria automatizada e parcial; **não** é certificação de segurança.
+Medidas contra o OWASP Juice Shop em [`docs/VALIDACAO.md`](docs/VALIDACAO.md): o Athos encontrou na
+linha 26% dos trechos de código vulneráveis marcados (a maioria dos demais são falhas de lógica e
+de controle de acesso) e as bibliotecas vulneráveis de propósito.
+
+- Auditoria automatizada e parcial; **não** é certificação de segurança nem substitui revisão
+  humana ou pentest.
+- O ZAP passivo usa o *spider* tradicional: em aplicações SPA (Angular, React, Vue) ele enxerga
+  poucas páginas.
 - Semgrep CE tem cobertura limitada em análises entre arquivos e funções; por padrão ele
   ignora pastas `tests/`. A configuração `p/default` precisa de internet para baixar as regras do
   registro (só o nome do conjunto é enviado); o scan em si roda num container sem rede, com o

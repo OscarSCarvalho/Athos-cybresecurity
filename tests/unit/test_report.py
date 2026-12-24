@@ -187,3 +187,38 @@ def test_relatorio_de_reteste(vulnerable_app, tmp_path):
     assert "retest.md" in render(audit)
     paths = gr.write_reports(audit, tmp_path)
     assert paths["retest"].name == "retest.md" and paths["retest"].exists()
+
+
+# --------------------------------------------------------------------------- #
+# Fase 8a: ajustes vistos no Juice Shop
+# --------------------------------------------------------------------------- #
+def _g(title, category="infrastructure_security", severity="Critical", file="a.tf", test_only=False, fid="x"):
+    return {"primary_id": fid, "finding_ids": [fid], "title": title, "category": category, "severity": severity,
+            "file": file, "start_line": 1, "cwe": [], "tools": ["trivy-config"], "multiple_tools": False,
+            "test_only": test_only}
+
+
+def test_principais_riscos_sao_diferentes_e_teste_vem_por_ultimo():
+    groups = [_g("Use of plain HTTP. (aws_lb_listener.http)", file=f"c{i}.tf", fid=f"h{i}") for i in range(4)]
+    groups += [_g("crypto-js 3.3.0: CVE A", "dependency_security", fid="c1"),
+               _g("crypto-js 3.3.0: CVE B", "dependency_security", fid="c2"),
+               _g("Segredo de teste", "secrets", "High", "test/a.ts", test_only=True, fid="t")]
+    md = gr._top_risks(groups, {})
+    assert md.count("Use of plain HTTP") == 1 and "(+3 outro(s) local(is))" in md
+    assert md.count("crypto-js") == 1 and "(+1 outro(s) local(is))" in md
+    assert "Segredo de teste" not in md                          # só teste: fica de fora quando há outros
+    assert "Segredo de teste" in gr._top_risks([groups[-1]], {})
+
+
+def test_primeiras_acoes_pulam_as_de_teste():
+    actions = [{"id": "ACT-01", "priority": "P1", "title": "Teste", "finding_ids": ["a"], "test_only": True},
+               {"id": "ACT-02", "priority": "P2", "title": "Real", "finding_ids": ["b"], "test_only": False}]
+    md = gr._first_actions(actions)
+    assert "Real" in md and "Teste" not in md
+
+
+def test_tecnico_marca_arquivo_de_teste(vulnerable_app):
+    audit = _code_audit(vulnerable_app)
+    for f in audit["findings"]:
+        f["context"] = "test"
+    assert "| Contexto | arquivo de teste/exemplo" in render(audit)
