@@ -1,7 +1,7 @@
 # Configurações gerais do Athos Cybersecurity Engine
 engine:
   name: Athos Cybersecurity Engine
-  version: 0.6.0
+  version: 0.6.1
   mode: guided            # único modo suportado: aprovação humana nos pontos críticos
 
 paths:
@@ -26,8 +26,9 @@ scan:
   tool_timeout_seconds: 900
 
 semgrep:
-  # "p/default" baixa regras do registro público (precisa de internet).
-  # Para uso offline, aponte para um arquivo/pasta de regras local.
+  # "p/default" baixa as regras do registro público (precisa de internet) antes do scan;
+  # o Semgrep roda depois num container sem rede. Para uso offline, aponte para um
+  # arquivo/pasta de regras local.
   config: p/default
 
 gitleaks:

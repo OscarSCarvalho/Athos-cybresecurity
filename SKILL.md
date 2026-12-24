@@ -48,7 +48,7 @@ que precisam de autorização. Para detalhes: `scripts/detect_stack.py --json` e
 Explique ao usuário, em português e de forma simples:
 - o que foi identificado (linguagens, frameworks, bancos, infra, APIs, mobile);
 - quais verificações recomenda, o que cada uma faz e o que ela **não** cobre;
-- ferramentas faltando e como instalar (no Windows, Semgrep roda melhor no WSL2);
+- ferramentas faltando e como instalar (Semgrep, Checkov, MobSF e Prowler rodam pelo Docker);
 - e peça autorização explícita: pasta-alvo, operações, nome de quem aprova.
 
 **Não execute nada até o usuário aprovar.**

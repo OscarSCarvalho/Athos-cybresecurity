@@ -2,6 +2,23 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.6.1] - 2026-12-24 — Semgrep pelo Docker
+
+### Alterado
+- **Semgrep CE** 1.189.0 passa a rodar pela imagem Docker oficial (`semgrep/semgrep:1.189.0`),
+  também no Windows (antes exigia o WSL2), por `scripts/semgrep_scan.py`:
+  - as regras do registro (ex.: `p/default`, 1.074 regras) são baixadas antes pelo Python, numa
+    pasta temporária; o pedido leva só o nome do conjunto, nada do projeto;
+  - o scan roda num container **sem rede**, com o projeto e as regras só leitura, sem métricas,
+    sem checagem de versão, sem login e sem o motor pago (Semgrep Pro); container apagado no fim;
+  - nome do conjunto validado (`p/...` ou `r/...`); arquivo ou pasta local continuam aceitos;
+  - a saída leva `athos_rules` (conjunto, SHA-256 e quantidade de regras) para a auditoria ser
+    reproduzível; o prefixo `athos_rules.` que o Semgrep põe no ID da regra é removido.
+- Adaptador do Semgrep: `sanitize_raw` (tira `extra.lines`, `extra.fix`, `metavars` e tempos, que
+  podem copiar trechos do código) e `tool_version` (versão lida da saída, não "via Docker").
+- `check_tools.py` deixa de sugerir o WSL2 para o Semgrep.
+- O teste real do Semgrep (antes sempre pulado no Windows) roda quando a imagem existe.
+
 ## [0.6.0] - 2026-12-23 — Fase 5b: Cloud real (AWS) com Prowler
 
 ### Adicionado

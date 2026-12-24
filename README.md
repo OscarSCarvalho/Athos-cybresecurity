@@ -39,7 +39,7 @@ aprovação explícita (uso único)  ->  run --operations dast,api_testing --tar
 
 ## Instalação
 
-Pré-requisitos: Python 3.10+, Git. No Windows, recomenda-se WSL2 para o Semgrep.
+Pré-requisitos: Python 3.10+, Git. Docker para Semgrep, Checkov, MobSF e Prowler.
 
 ```bash
 git clone https://github.com/OscarSCarvalho/Athos-cybresecurity.git
@@ -56,7 +56,7 @@ instalação fica registrada em `reports/install-log.jsonl`. No Windows usa o wi
 | Ferramenta | Windows | Linux / WSL2 |
 | --- | --- | --- |
 | Gitleaks | `winget install Gitleaks.Gitleaks` | binário em github.com/gitleaks/gitleaks/releases |
-| Semgrep CE | use o WSL2 | `pip install semgrep` |
+| Semgrep CE | `docker pull semgrep/semgrep:1.189.0` (~1,6 GB) | `docker pull semgrep/semgrep:1.189.0` |
 | Bandit | `pip install bandit` | `pip install bandit` |
 | OSV-Scanner | `winget install Google.OSVScanner` | binário em github.com/google/osv-scanner/releases |
 | Trivy | `winget install AquaSecurity.Trivy` | apt/rpm/binário em trivy.dev |
@@ -181,7 +181,7 @@ python -m pytest
 ```
 
 Os testes de execução real rodam as ferramentas que estiverem instaladas e pulam as demais:
-Gitleaks + Semgrep (regras locais, sem internet), Gitleaks + Bandit (sem internet),
+Gitleaks + Semgrep (Docker sem rede, regras locais, sem internet), Gitleaks + Bandit (sem internet),
 OSV-Scanner + Trivy (**precisa de internet**: OSV.dev e banco do Trivy), ZAP, Schemathesis e
 MobSF (precisa do Docker rodando e da imagem; leva ~1 minuto), e Trivy config + Checkov +
 Kubescape (Checkov sem rede; Trivy e Kubescape baixam as regras públicas, **precisa de internet**).
@@ -202,7 +202,9 @@ Terraform (AWS) e Kubernetes propositalmente inseguros, que só são lidos (nada
 
 - Auditoria automatizada e parcial; **não** é certificação de segurança.
 - Semgrep CE tem cobertura limitada em análises entre arquivos e funções; por padrão ele
-  ignora pastas `tests/`. A configuração `p/default` precisa de internet (regras do registro).
+  ignora pastas `tests/`. A configuração `p/default` precisa de internet para baixar as regras do
+  registro (só o nome do conjunto é enviado); o scan em si roda num container sem rede, com o
+  projeto só leitura, sem login e sem o motor pago (Semgrep Pro).
 - Gitleaks no modo `dir` analisa só os arquivos atuais; use `mode: git` em
   `config/settings.yaml` para o histórico.
 - SCA (OSV-Scanner e Trivy) aponta versões vulneráveis, não se a falha é alcançável pelo

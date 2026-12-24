@@ -173,8 +173,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{mark}{t['tool']:<13} {version:<14}{fase}")
         if t["install_hint"]:
             print(f"     instalar: {t['install_hint']}")
-    if env["is_windows"]:
-        print("\nDica: ferramentas sem suporte nativo no Windows (ex.: Semgrep) rodam melhor no WSL2.")
     return 0
 
 

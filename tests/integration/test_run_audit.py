@@ -1,13 +1,13 @@
 """Fluxo completo com saídas reais das ferramentas gravadas como fixtures (sem rede)."""
 import json
-import shutil
+import subprocess
 
 import pytest
 
 from conftest import load_raw
 from scripts import run_audit as ra
 from scripts.authorization import AuthorizationError
-from scripts.check_tools import find_binary
+from scripts.check_tools import docker_image_present, find_binary
 
 SECRET = "Zx9fQ2LmT7pW4kR8vN3bY6cJ1hD5sA0eG"
 # ferramenta -> (opção que recebe o arquivo de saída, fixture com a saída real)
@@ -28,11 +28,18 @@ def tools_installed(monkeypatch):
     monkeypatch.setattr(ra, "check_tool", fake_check)
 
 
+def tool_of(cmd):
+    """Nome da ferramenta: o Semgrep é chamado por scripts/semgrep_scan.py (Docker)."""
+    if any(str(part).endswith("semgrep_scan.py") for part in cmd):
+        return "semgrep"
+    return cmd[0].rsplit("/", 1)[-1]
+
+
 def make_runner(target, calls):
     """Simula a ferramenta gravando a saída bruta real no caminho pedido."""
     def runner(cmd, timeout):
         calls.append(cmd)
-        tool = cmd[0].rsplit("/", 1)[-1]
+        tool = tool_of(cmd)
         flag, name = RAW[tool]
         with open(cmd[cmd.index(flag) + 1], "w", encoding="utf-8") as fh:
             json.dump(load_raw(name, target), fh)
@@ -44,7 +51,7 @@ def test_auditoria_completa(vulnerable_app, valid_auth, tools_installed, tmp_pat
     calls = []
     out = ra.run_audit(vulnerable_app, valid_auth, output_dir=tmp_path / "reports",
                        runner=make_runner(vulnerable_app, calls))
-    assert sorted(c[0].rsplit("/", 1)[-1] for c in calls) == sorted(RAW)
+    assert sorted(tool_of(c) for c in calls) == sorted(RAW)
     audit = json.loads((out / "findings.json").read_text(encoding="utf-8"))
     # 1 Gitleaks + 2 Semgrep + 4 Bandit + 8 dependências (OSV e Trivy unificados)
     assert audit["summary"]["total"] == 15
@@ -153,10 +160,15 @@ def test_bloqueio_sugere_operations(vulnerable_app, valid_auth, tools_installed,
                      output_dir=tmp_path, runner=lambda c, t: pytest.fail("não deveria executar"))
 
 
-@pytest.mark.skipif(not (shutil.which("gitleaks") and shutil.which("semgrep")),
-                    reason="Gitleaks e Semgrep não instalados")
+def _semgrep_image_ok() -> bool:
+    docker = find_binary("docker")
+    return bool(docker) and docker_image_present(docker, ra.load_config("tools")["tools"]["semgrep"]["docker_image"])
+
+
+@pytest.mark.skipif(not (find_binary("gitleaks") and _semgrep_image_ok()),
+                    reason="Gitleaks ou a imagem Docker do Semgrep ausentes")
 def test_execucao_real_das_ferramentas(vulnerable_app, valid_auth, tmp_path, monkeypatch):
-    """Roda Gitleaks e Semgrep de verdade, com regras locais (offline)."""
+    """Roda Gitleaks e Semgrep (Docker, sem rede) de verdade, com regras locais (offline)."""
     from conftest import FIXTURES
     from scripts import common
 
@@ -173,6 +185,12 @@ def test_execucao_real_das_ferramentas(vulnerable_app, valid_auth, tmp_path, mon
     audit = json.loads((out / "findings.json").read_text(encoding="utf-8"))
     assert {r["status"] for r in audit["tool_results"]} == {"success"}
     assert audit["summary"]["total"] >= 3
+    semgrep = next(r for r in audit["tool_results"] if r["tool"] == "semgrep")
+    assert semgrep["version"] == ra.load_config("tools")["tools"]["semgrep"]["docker_image"].rsplit(":", 1)[-1]
+    rules = {f["tool"]["rule_id"] for f in audit["findings"] if f["tool"]["name"] == "semgrep"}
+    assert "athos-test.python.subprocess-shell-true" in rules          # sem o prefixo da pasta montada
+    left = subprocess.run(["docker", "ps", "-aq", "--filter", "label=athos=semgrep"], capture_output=True, text=True)
+    assert left.stdout.strip() == ""
     for file in out.rglob("*"):
         if file.is_file():
             assert SECRET not in file.read_text(encoding="utf-8"), file
