@@ -56,6 +56,18 @@
     },
     "fingerprint": {"type": "string", "description": "Hash estável para deduplicar e acompanhar retestes."},
     "references": {"type": "array", "items": {"type": "string"}},
-    "owasp": {"type": "array", "items": {"type": "string"}}
+    "owasp": {"type": "array", "items": {"type": "string"}},
+    "package": {
+      "type": ["object", "null"],
+      "description": "Dependência afetada (só em dependency_security); usada no plano de remediação.",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "ecosystem": {"type": ["string", "null"]},
+        "name": {"type": "string"},
+        "version": {"type": ["string", "null"]},
+        "fixed_version": {"type": ["string", "null"]}
+      }
+    }
   }
 }

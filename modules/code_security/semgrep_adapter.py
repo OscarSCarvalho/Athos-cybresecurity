@@ -20,6 +20,7 @@ OPERATION = "sast"
 CATEGORY = "code_security"
 
 _CWE_RE = re.compile(r"CWE-(\d+)")
+_LEVELS = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
 
 
 _KEEP_RESULT = ("check_id", "path", "start", "end")
@@ -88,7 +89,9 @@ def normalize(raw: dict | None, target: Path, severity_cfg: dict, tool_version_:
             "location": {"start_line": start, "end_line": end, "endpoint": None},
             # Não copiamos o trecho de código: ele pode conter dados sensíveis.
             "evidence": redact(f"Regra '{rule}' (severidade nativa {native or 'N/A'}): {message}"),
-            "impact": redact(str(meta.get("impact") or message)) or "Ver regra do Semgrep.",
+            # no Semgrep, metadata.impact é um nível (LOW/MEDIUM/HIGH); a descrição está na mensagem
+            "impact": redact(message if str(meta.get("impact") or "").upper() in _LEVELS | {""}
+                             else str(meta["impact"])) or "Ver regra do Semgrep.",
             "recommendation": redact(str(meta.get("fix") or extra.get("fix") or
                                          "Revisar o trecho apontado e aplicar a correção indicada na regra.")),
             "tool": {"name": TOOL, "version": version, "rule_id": rule},

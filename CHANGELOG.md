@@ -2,6 +2,31 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.7.0] - 2026-12-24 — Fase 7a: Relatórios (correlação, executivo, remediação)
+
+### Adicionado
+- **Correlação** (`scripts/correlate.py`): apontamentos de código e segredos no mesmo arquivo e
+  linha, com a mesma categoria ou um CWE em comum, viram um problema só (ex.: 3 regras do
+  Semgrep + 1 do Bandit sobre o mesmo `shell=True`). O achado principal é o mais grave (segredo
+  ganha no empate) e o CWE dele vem primeiro. Outras áreas não são agrupadas pela linha (já têm
+  unificação própria, e o Checkov aponta o recurso inteiro). Grava `correlation` no `findings.json`.
+- **Plano de remediação** (`scripts/remediation.py`, `remediation-plan.md`): ações P1 a P4.
+  Dependências: uma ação por pacote/versão/manifesto, com a maior versão corrigida e aviso quando
+  alguma CVE não tem correção. Código e segredos: uma ação por grupo. Cloud: uma por verificação
+  do Prowler. Demais áreas: uma por título. Quando a ferramenta só diz "revise o trecho", usa a
+  correção-padrão do tipo de falha. Grava `remediation` no `findings.json`.
+- **Relatório executivo** (`executive.md`): nível de risco (🔴 🟠 🟡 🟢), problemas por área,
+  os 5 principais riscos com "o que pode acontecer" em linguagem simples, as 5 primeiras ações,
+  o que não foi verificado e aviso de resultado incompleto quando alguma ferramenta não rodou.
+- `config/explanations.yaml`: nomes das áreas, explicações por CWE/categoria e correções-padrão.
+- Campo opcional `package` (ecossistema, nome, versão e versão corrigida) nos achados de dependências.
+
+### Alterado
+- Relatório técnico: achados agrupados ("Também apontado por"), resumo com problemas e apontamentos.
+- `generate_report.py` gera os três relatórios; `-o` passa a ser a pasta de saída.
+- Semgrep: `metadata.impact` é um nível (LOW/MEDIUM/HIGH), então o impacto passa a ser a mensagem da regra.
+- README atualizado (versão, cloud, scripts).
+
 ## [0.6.1] - 2026-12-24 — Semgrep pelo Docker
 
 ### Alterado

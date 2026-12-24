@@ -54,14 +54,14 @@ def cvss_version(vector: str | None) -> str | None:
     return version if version in ("3.0", "3.1", "4.0") else None
 
 
-def _version_key(version: str) -> tuple:
+def version_key(version: str) -> tuple:
     return tuple(int(n) for n in re.findall(r"\d+", version)[:4])
 
 
 def best_fix(installed: str, fixed: list[str]) -> str | None:
     """Menor versão corrigida acima da instalada (comparação numérica simples)."""
-    current = _version_key(installed or "")
-    candidates = sorted({f for f in fixed if f and _version_key(f) > current}, key=_version_key)
+    current = version_key(installed or "")
+    candidates = sorted({f for f in fixed if f and version_key(f) > current}, key=version_key)
     return candidates[0] if candidates else None
 
 
@@ -100,4 +100,5 @@ def build_finding(*, tool: str, tool_code: str, tool_version: str | None, ecosys
         "fingerprint": fp,
         "references": [str(r) for r in references if r][:5],
         "owasp": list(OWASP),
+        "package": {"ecosystem": ecosystem, "name": package, "version": version, "fixed_version": fixed_version},
     }

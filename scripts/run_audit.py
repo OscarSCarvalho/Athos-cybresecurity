@@ -40,8 +40,10 @@ from scripts.common import (ENGINE_ROOT, AuditLogger, load_config, redact, relat
                             utc_now, validate, write_json)
 from scripts.detect_stack import detect_stack, recommend_tools  # noqa: E402
 from scripts.export_sarif import to_sarif  # noqa: E402
-from scripts.generate_report import render  # noqa: E402
+from scripts.correlate import correlate, summarize_groups  # noqa: E402
+from scripts.generate_report import write_reports  # noqa: E402
 from scripts.normalize_results import dedupe, get_adapter, sort_findings, summarize  # noqa: E402
+from scripts.remediation import build_actions  # noqa: E402
 
 BASE_LIMITATIONS = [
     "Auditoria automatizada e parcial: cobre apenas as operações listadas no escopo.",
@@ -328,6 +330,7 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         tool_results.append(result)
 
     findings = sort_findings(dedupe(findings))
+    groups = correlate(findings)
     cloud_ran = any(r["operation"] == "cloud_audit" and r["status"] == "success" for r in tool_results)
     audit = {
         "audit_id": audit_id,
@@ -349,6 +352,8 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
         "tool_results": tool_results,
         "findings": findings,
         "summary": summarize(findings),
+        "correlation": {**summarize_groups(groups), "groups": groups},
+        "remediation": build_actions(findings, groups),
         "limitations": BASE_LIMITATIONS
         + ([NO_CLUSTER, _cloud_limitation(cloud)] if cloud_ran else [NO_CLOUD])
         + ([] if url_ops else [NO_DYNAMIC])
@@ -361,7 +366,7 @@ def run_audit(target: Path, auth: dict, operations: list[str] | None = None,
     validate(audit, "audit")
     write_json(out_dir / "findings.json", audit)
     write_json(out_dir / "findings.sarif", to_sarif(audit))
-    (out_dir / "report.md").write_text(render(audit), encoding="utf-8")
+    write_reports(audit, out_dir)
     log.log("audit_finished", total_findings=audit["summary"]["total"])
     return out_dir
 

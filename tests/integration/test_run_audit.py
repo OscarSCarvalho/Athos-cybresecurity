@@ -65,6 +65,15 @@ def test_auditoria_completa(vulnerable_app, valid_auth, tools_installed, tmp_pat
         assert prefix in report
     assert "CVE-2020-1747" in report
 
+    # Fase 7a: correlação e plano de remediação gravados e os três relatórios gerados
+    corr = audit["correlation"]
+    assert corr["total"] < audit["summary"]["total"] and corr["multiple_tools"] >= 1
+    assert sorted(i for g in corr["groups"] for i in g["finding_ids"]) == sorted(f["id"] for f in audit["findings"])
+    assert sorted(i for a in audit["remediation"] for i in a["finding_ids"]) == sorted(f["id"] for f in audit["findings"])
+    assert audit["remediation"][0]["priority"] == "P1"
+    assert "Relatório Executivo" in (out / "executive.md").read_text(encoding="utf-8")
+    assert "ACT-01" in (out / "remediation-plan.md").read_text(encoding="utf-8")
+
     sarif = json.loads((out / "findings.sarif").read_text(encoding="utf-8"))
     assert sum(len(r["results"]) for r in sarif["runs"]) == 15
     bandit_raw = json.loads((out / "raw" / "bandit.json").read_text(encoding="utf-8"))
