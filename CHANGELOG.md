@@ -2,6 +2,22 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.10.0] - 2026-12-24 — Fase 8b: Segurança do próprio Athos e critérios da v1.0
+
+### Adicionado
+- `docs/SEGURANCA.md`: o Athos auditando o próprio código (cópia limpa via `git archive`):
+  889 apontamentos, 860 nos laboratórios de teste, 29 no código do Athos analisados um a um,
+  nenhum segredo real nem dependência vulnerável; revisão manual dos pontos sensíveis.
+- `tests/security/`: 42 testes de "burlar o modo Guided" pela porta da frente (`run_audit` e
+  linha de comando): em todos, recusa antes de executar qualquer ferramenta, sem criar pasta e
+  sem gastar aprovação. Conferidos por sabotagem (com as checagens desligadas, 16 falham).
+- `docs/CRITERIOS_V1.md` (17 critérios do plano oficial com evidência) e `docs/LIMITACOES.md`.
+
+### Corrigido
+- XML do projeto auditado (AndroidManifest, Network Security Config, Info.plist) com
+  declaração de entidade agora é recusado: uma "bomba de entidades" era expandida.
+- A configuração só pode carregar adaptadores dentro de `modules.` (antes, qualquer módulo).
+
 ## [0.9.0] - 2026-12-24 — Fase 8a: Validação contra o OWASP Juice Shop
 
 ### Adicionado
