@@ -23,8 +23,9 @@ humana registrada.
 
 **2026-12-24: versão 1.0.0 lançada (aprovação do Oscar).** Fase 8 concluída: 8a (Juice Shop,
 `docs/VALIDACAO.md`, PR #15) e 8b (autoauditoria, `tests/security/`, `docs/SEGURANCA.md`,
-`docs/CRITERIOS_V1.md`, `docs/LIMITACOES.md`, PR #16, commit `32c13fb`). Versão 1.0.0 na branch
-`release-v1.0.0`; a tag `v1.0.0` é criada depois do merge.
+`docs/CRITERIOS_V1.md`, `docs/LIMITACOES.md`, PR #16, commit `32c13fb`). Versão 1.0.0 no PR #17
+(commit `7a28fbb`), com a tag `v1.0.0` e o release publicados no GitHub:
+https://github.com/OscarSCarvalho/Athos-cybresecurity/releases/tag/v1.0.0
 
 **Fase 5b (cloud real com Prowler) concluída em 2026-12-23, versão 0.6.0.** Merge do PR #10
 (branch `fase-5b-cloud`) na `main` feito pelo Oscar em 2026-12-23 (commit `9a1e7a7`).
@@ -44,7 +45,7 @@ iam, s3, cloudtrail, ec2): 21 achados, todos de IAM. O número da conta fica só
 - [x] Branch `fase-8a-juice-shop` enviada e PR #15 com merge na `main` (2026-12-24).
 - [x] Branch `fase-8b-autoauditoria` enviada e PR #16 com merge na `main` (2026-12-24).
 - [x] Oscar aprovou o lançamento da v1.0.0 (2026-12-24).
-- [ ] Branch `release-v1.0.0`: PR com a versão 1.0.0; depois do merge, criar a tag `v1.0.0`.
+- [x] PR #17 (versão 1.0.0) com merge; tag `v1.0.0` e release publicados (2026-12-24).
 - [x] Teste contra o OWASP Juice Shop feito na Fase 8a (2026-12-24).
 
 ## Status por fase
@@ -195,8 +196,7 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 
 ## Próximos passos
 
-1. Depois do merge da `release-v1.0.0`: criar a tag `v1.0.0` (e o release no GitHub).
-   Depois da v1.0 (opcionais): ZAP AJAX spider para SPAs; `semgrep.config` com lista (ex.:
+1. Depois da v1.0 (opcionais, cada um com plano aprovado pelo Oscar): ZAP AJAX spider para SPAs; `semgrep.config` com lista (ex.:
    p/default + p/nodejsscan); relatórios em HTML; travar versões em `requirements.txt`.
 2. Fase 5b, opcional: um segundo scan (nova aprovação) para ver o PASS/FAIL por serviço de S3,
    CloudTrail e EC2 (o 1º scan só guardou as falhas, todas de IAM); títulos em português para as
@@ -404,3 +404,5 @@ Fluxo: `run_audit.py plan <pasta>` (automático) → aprovação do usuário →
 - Final: 375 testes passaram, nenhum pulado. Versão 0.10.0.
 - Chave de acesso do IAM `athos-prowler` excluída pelo Oscar (a AWS responde InvalidClientTokenId).
 - PR #16 (8b) com merge; o Oscar aprovou o lançamento da v1.0.0. Branch `release-v1.0.0` com a versão.
+- PR #17 com merge (commit `7a28fbb`); conferidos versão 1.0.0 na `main` e 331 testes de unidade e
+  segurança; criadas a tag anotada `v1.0.0` e o release "Athos Cybersecurity Engine 1.0.0".
